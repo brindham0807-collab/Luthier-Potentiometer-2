@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 4 BUILD
+          CHASSIS G0554 &middot; PHASE 5 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v0.4.0 &middot; Phase 4 Twin-Motor</span>
+            <span class="version-tag">v0.5.0 &middot; Phase 5 Pot Control</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -282,12 +282,15 @@
           <div class="pot-center">
             <div class="pot-center-header">
               <button id="btn-pot-mode" type="button" class="pot-chip-btn" title="Toggle Hold vs Auto-Center mode">MODE: HOLD</button>
-              <span id="pot-balance-badge" class="balance-badge">BALANCED &middot; 100%</span>
+              <span id="pot-balance-badge" class="balance-badge" role="status" aria-live="polite">
+                <span id="pot-balance-led" class="balance-led" aria-hidden="true"></span>
+                <span id="pot-balance-text">MOTORS BALANCED</span>
+              </span>
               <button id="btn-pot-center" type="button" class="pot-chip-btn pot-chip-accent" title="Center Voltage 50/50 (C)">50/50</button>
             </div>
 
             <!-- Rosewood Soundboard Fretboard Track -->
-            <div id="pot-fret-track" class="pot-fret-track">
+            <div id="pot-fret-track" class="pot-fret-track is-balanced" data-limit="none">
               <div class="fret-inlays" aria-hidden="true">
                 <span></span><span></span><span></span><span></span>
                 <span class="fret-center-mark"></span>
@@ -297,18 +300,18 @@
               <div id="pot-split-right" class="pot-split-fill right-side" aria-hidden="true"></div>
               <input id="pot-slider"
                      type="range"
-                     min="-100"
+                     min="0"
                      max="100"
                      step="1"
-                     value="0"
+                     value="50"
                      class="fret-slider-input"
-                     aria-label="Potentiometer voltage distribution slider">
+                     aria-label="Potentiometer voltage distribution slider (0 to 100 percent)">
             </div>
 
             <div class="pot-center-footer mono">
-              <span>L-VOLT</span>
-              <span id="pot-pos-readout">CTR &middot; 0</span>
-              <span>R-VOLT</span>
+              <span id="pot-left-bound">100% L</span>
+              <span id="pot-pos-readout">50% + 50% = 100%</span>
+              <span id="pot-right-bound">100% R</span>
             </div>
           </div>
 
@@ -552,7 +555,7 @@
         </div>
 
         <div class="modal-note-box">
-          <strong>Twin-Motor Voltage Rule:</strong> Total bus supply is <strong>12.0 V</strong>. Drag the soundboard-fret potentiometer slider (or press <strong>A/D</strong> &amp; <strong>C</strong>) to shift voltage between the Left and Right Motors. Keep voltage balanced near <strong>50/50</strong> on straights for <strong>100%</strong> speed &amp; smoothness — extreme imbalance cuts motor efficiency!
+          <strong>Potentiometer Control (0%–100%):</strong> Drag directly along the fretboard track (mouse or touch), use the scroll wheel, or press <strong>A/D</strong> / <strong>Arrow Keys</strong>. Left + Right motor voltage always sums to <strong>100% (12.0 V)</strong>. Keep the LED green (<strong>MOTORS BALANCED</strong>, near <strong>50/50</strong>) for peak speed and smoothness!
         </div>
 
         <div class="modal-footer">

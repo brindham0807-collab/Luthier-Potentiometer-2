@@ -290,14 +290,18 @@
      ------------------------------------------------------------------------ */
   class TwinMotorSystem {
     constructor() {
-      this.potPos = 0;         // -1 (full left) .. 0 (center balanced) .. +1 (full right)
+      this.potPos = 0;         // -1 (100% L / 0% R) .. 0 (50% / 50%) .. +1 (0% L / 100% R)
       this.mode = 'hold';      // 'hold' (manual tune) | 'auto' (spring return)
+      this.isDragging = false;
+      this.leftPct = 50;       // Integer 0..100, always leftPct + rightPct === 100
+      this.rightPct = 50;
       this.leftVoltRatio = 0.5;
       this.rightVoltRatio = 0.5;
       this.leftVoltage = 6.0;
       this.rightVoltage = 6.0;
       this.efficiency = 1.0;
       this.balanceState = 'optimal'; // 'optimal' | 'tilted' | 'overload'
+      this.limitState = 'none';      // 'none' | 'left' | 'right'
       this.leftRpm = 0;
       this.rightRpm = 0;
       this.leftRotorDeg = 0;
@@ -309,23 +313,51 @@
 
     reset() {
       this.potPos = 0;
+      this.isDragging = false;
       this.leftRpm = 0;
       this.rightRpm = 0;
       this.pulseTimer = 0;
+      this.limitState = 'none';
       this.recompute();
     }
 
     setPotPosition(pos, snapCenter) {
+      if (!Number.isFinite(pos)) {
+        return { changed: false, snappedToZero: false, clamped: false };
+      }
+      const clamped = pos < -1 || pos > 1;
       let next = clamp(pos, -1, 1);
-      if (snapCenter && Math.abs(next) < 0.045) next = 0;
-      const changed = Math.abs(next - this.potPos) > 0.002;
+      if (snapCenter && Math.abs(next) <= 0.04) next = 0;
+
+      const changed = Math.abs(next - this.potPos) > 0.001;
       const snappedToZero = changed && next === 0 && this.potPos !== 0;
       this.potPos = next;
       if (changed) {
         this.pulseTimer = 0.16;
-        this.recompute();
       }
-      return { changed, snappedToZero };
+      this.recompute();
+      return { changed, snappedToZero, clamped };
+    }
+
+    setFromPercent(percentRight, snapCenter) {
+      // percentRight: 0 (far left -> 100% L / 0% R) .. 100 (far right -> 0% L / 100% R)
+      if (!Number.isFinite(percentRight)) {
+        return { changed: false, snappedToZero: false, clamped: false };
+      }
+      const p = clamp(percentRight, 0, 100);
+      return this.setPotPosition((p - 50) / 50, snapCenter);
+    }
+
+    getVoltageDistribution() {
+      return {
+        leftPct: this.leftPct,
+        rightPct: this.rightPct,
+        totalPct: this.leftPct + this.rightPct,
+        leftVoltage: this.leftVoltage,
+        rightVoltage: this.rightVoltage,
+        balanced: this.balanceState === 'optimal',
+        state: this.balanceState
+      };
     }
 
     toggleMode() {
@@ -334,23 +366,28 @@
     }
 
     recompute() {
-      // Moving slider LEFT (potPos < 0) increases LEFT motor voltage.
-      // Moving slider RIGHT (potPos > 0) increases RIGHT motor voltage.
-      this.leftVoltRatio = clamp(0.5 - this.potPos * 0.45, 0.05, 0.95);
-      this.rightVoltRatio = 1.0 - this.leftVoltRatio;
+      // Strictly clamped 0..100% distribution that ALWAYS sums to 100%
+      this.leftPct = clamp(Math.round(50 - this.potPos * 50), 0, 100);
+      this.rightPct = 100 - this.leftPct;
+      this.leftVoltRatio = this.leftPct / 100;
+      this.rightVoltRatio = this.rightPct / 100;
       this.leftVoltage = this.leftVoltRatio * BUS_VOLTAGE;
       this.rightVoltage = this.rightVoltRatio * BUS_VOLTAGE;
 
+      this.limitState = this.potPos <= -0.999
+        ? 'left'
+        : (this.potPos >= 0.999 ? 'right' : 'none');
+
       const imb = Math.abs(this.potPos);
-      if (imb <= 0.14) {
+      if (imb <= 0.10) {
         this.balanceState = 'optimal';
-        this.efficiency = 1.0 - (imb / 0.14) * 0.03;
-      } else if (imb <= 0.55) {
+        this.efficiency = 1.0 - (imb / 0.10) * 0.02;
+      } else if (imb <= 0.50) {
         this.balanceState = 'tilted';
-        this.efficiency = 0.97 - ((imb - 0.14) / 0.41) * 0.19;
+        this.efficiency = 0.98 - ((imb - 0.10) / 0.40) * 0.20;
       } else {
         this.balanceState = 'overload';
-        this.efficiency = 0.78 - ((imb - 0.55) / 0.45) * 0.30;
+        this.efficiency = 0.78 - ((imb - 0.50) / 0.50) * 0.30;
       }
     }
 
@@ -358,11 +395,11 @@
       const steerDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
       let changedByKey = false;
 
-      if (steerDir !== 0) {
-        const rate = this.mode === 'auto' ? 2.8 : 1.75;
+      if (steerDir !== 0 && !this.isDragging) {
+        const rate = this.mode === 'auto' ? 2.6 : 1.75;
         const res = this.setPotPosition(this.potPos + steerDir * rate * dt, false);
         changedByKey = res.changed;
-      } else if (this.mode === 'auto' && Math.abs(this.potPos) > 0.001) {
+      } else if (!this.isDragging && this.mode === 'auto' && Math.abs(this.potPos) > 0.001) {
         const returnStep = 3.2 * dt;
         const next = Math.abs(this.potPos) <= returnStep
           ? 0
@@ -372,7 +409,7 @@
 
       this.pulseTimer = Math.max(0, this.pulseTimer - dt);
 
-      // Compute realistic per-motor target RPM from voltage share + load demand
+      // Compute realistic per-motor target RPM from 0..100% voltage share + load demand
       const throttleLoad = input.up
         ? 0.65 + speedRatio * 0.35
         : input.down
@@ -382,7 +419,7 @@
       const leftTargetRpm = clamp((this.leftVoltRatio / 0.5) * throttleLoad * MAX_MOTOR_RPM * 0.74, 0, MAX_MOTOR_RPM);
       const rightTargetRpm = clamp((this.rightVoltRatio / 0.5) * throttleLoad * MAX_MOTOR_RPM * 0.74, 0, MAX_MOTOR_RPM);
 
-      const spool = Math.min(1, dt * 6.5);
+      const spool = Math.min(1, dt * 7.2);
       this.leftRpm = lerp(this.leftRpm, leftTargetRpm, spool);
       this.rightRpm = lerp(this.rightRpm, rightTargetRpm, spool);
 
@@ -2029,13 +2066,15 @@
         touchBrake: document.getElementById('touch-brake'),
         touchDrift: document.getElementById('touch-drift'),
 
-        // Phase 4 Twin-Motor Potentiometer Console
+        // Phase 4 & 5 Twin-Motor Potentiometer Console
         potConsole: document.getElementById('pot-console'),
+        potFretTrack: document.getElementById('pot-fret-track'),
         potSlider: document.getElementById('pot-slider'),
         potSplitLeft: document.getElementById('pot-split-left'),
         potSplitRight: document.getElementById('pot-split-right'),
         potPosReadout: document.getElementById('pot-pos-readout'),
         potBalanceBadge: document.getElementById('pot-balance-badge'),
+        potBalanceText: document.getElementById('pot-balance-text'),
         btnPotMode: document.getElementById('btn-pot-mode'),
         btnPotCenter: document.getElementById('btn-pot-center'),
         motorLeftCard: document.getElementById('motor-left-card'),
@@ -2192,6 +2231,10 @@
 
       if (newState !== 'racing') {
         this.clearInputs();
+        if (this.motors && this.motors.isDragging) {
+          this.motors.isDragging = false;
+          if (this.dom.potFretTrack) this.dom.potFretTrack.classList.remove('is-dragging');
+        }
       }
     }
 
@@ -2546,13 +2589,70 @@
       this.bindTouchButton(this.dom.touchBrake, 'down');
       this.bindTouchButton(this.dom.touchDrift, 'drift');
 
-      // Phase 4: Interactive Soundboard-Fret Potentiometer Slider
+      // Phase 5: Unified Mouse & Touch Pointer Drag + Accessible Slider Input
+      if (this.dom.potFretTrack) {
+        const updateFromPointer = (clientX) => {
+          const rect = this.dom.potFretTrack.getBoundingClientRect();
+          if (!rect.width) return;
+          const pctRight = clamp((clientX - rect.left) / rect.width, 0, 1) * 100;
+          const res = this.motors.setFromPercent(pctRight, true);
+          if (res.snappedToZero) {
+            this.audio.balanceSnap();
+            this.pluckStrings(0.5);
+          } else if (res.changed) {
+            const now = performance.now();
+            if (now - this.motors.lastTickTime > 65) {
+              this.motors.lastTickTime = now;
+              this.audio.fretTick(this.motors.potPos);
+            }
+          }
+          this.updateMotorConsoleUI();
+        };
+
+        const endDrag = (e) => {
+          if (!this.motors.isDragging) return;
+          this.motors.isDragging = false;
+          this.dom.potFretTrack.classList.remove('is-dragging');
+          try {
+            if (e && e.pointerId !== undefined && this.dom.potFretTrack.hasPointerCapture(e.pointerId)) {
+              this.dom.potFretTrack.releasePointerCapture(e.pointerId);
+            }
+          } catch (_err) {
+            // Safe ignore if capture already released.
+          }
+        };
+
+        this.dom.potFretTrack.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          e.preventDefault();
+          this.motors.isDragging = true;
+          this.dom.potFretTrack.classList.add('is-dragging');
+          try {
+            this.dom.potFretTrack.setPointerCapture(e.pointerId);
+          } catch (_err) {
+            // Safe fallback if pointer capture unavailable.
+          }
+          updateFromPointer(e.clientX);
+        });
+
+        this.dom.potFretTrack.addEventListener('pointermove', (e) => {
+          if (!this.motors.isDragging) return;
+          e.preventDefault();
+          updateFromPointer(e.clientX);
+        });
+
+        this.dom.potFretTrack.addEventListener('pointerup', endDrag);
+        this.dom.potFretTrack.addEventListener('pointercancel', endDrag);
+        this.dom.potFretTrack.addEventListener('lostpointercapture', endDrag);
+        this.dom.potFretTrack.addEventListener('dblclick', () => this.centerPotentiometer());
+      }
+
       if (this.dom.potSlider) {
         this.dom.potSlider.addEventListener('input', (e) => {
-          const rawVal = Number(e.target.value) / 100;
-          const res = this.motors.setPotPosition(rawVal, true);
+          // 0..100 slider value -> 100% L / 0% R .. 0% L / 100% R
+          const res = this.motors.setFromPercent(Number(e.target.value), true);
           if (res.snappedToZero) {
-            e.target.value = '0';
+            e.target.value = '50';
             this.audio.balanceSnap();
             this.pluckStrings(0.5);
           } else if (res.changed) {
@@ -2914,11 +3014,17 @@
       const m = this.motors;
       if (!this.dom.potConsole) return;
 
-      this.dom.potConsole.setAttribute('data-balance', m.balanceState);
+      const dist = m.getVoltageDistribution();
+      this.dom.potConsole.setAttribute('data-balance', dist.state);
       this.dom.potConsole.classList.toggle('is-pulsing', m.pulseTimer > 0);
 
-      // Sync slider value only if not actively dragged out of sync
-      const sliderTarget = Math.round(m.potPos * 100);
+      if (this.dom.potFretTrack) {
+        this.dom.potFretTrack.classList.toggle('is-balanced', dist.balanced);
+        this.dom.potFretTrack.setAttribute('data-limit', m.limitState);
+      }
+
+      // Sync 0..100 slider value (right motor share) so slider always matches real distribution
+      const sliderTarget = dist.rightPct;
       if (this.dom.potSlider && Number(this.dom.potSlider.value) !== sliderTarget) {
         this.dom.potSlider.value = String(sliderTarget);
       }
@@ -2928,30 +3034,27 @@
       this.dom.potSplitLeft.style.width = m.potPos < 0 ? mag.toFixed(1) + '%' : '0%';
       this.dom.potSplitRight.style.width = m.potPos > 0 ? mag.toFixed(1) + '%' : '0%';
 
-      // Position & balance badge text
-      const posInt = Math.round(m.potPos * 100);
-      this.dom.potPosReadout.textContent = posInt === 0
-        ? 'CTR \u00B7 0'
-        : (posInt < 0 ? 'L ' + Math.abs(posInt) : 'R ' + posInt);
+      // Always display exact sum formula proving L% + R% = 100%
+      this.dom.potPosReadout.textContent =
+        dist.leftPct + '% + ' + dist.rightPct + '% = ' + dist.totalPct + '%';
 
-      const effPct = Math.round(m.efficiency * 100);
-      if (m.balanceState === 'optimal') {
-        this.dom.potBalanceBadge.textContent = 'BALANCED \u00B7 ' + effPct + '%';
-      } else if (m.balanceState === 'tilted') {
-        this.dom.potBalanceBadge.textContent = 'TILTED \u00B7 ' + effPct + '%';
+      const statusTarget = this.dom.potBalanceText || this.dom.potBalanceBadge;
+      if (dist.state === 'optimal') {
+        statusTarget.textContent = 'MOTORS BALANCED';
+      } else if (dist.state === 'tilted') {
+        const lean = m.potPos < 0 ? 'LEFT' : 'RIGHT';
+        statusTarget.textContent = 'UNBALANCED \u00B7 ' + lean;
       } else {
-        this.dom.potBalanceBadge.textContent = 'IMBALANCE \u00B7 ' + effPct + '%';
+        statusTarget.textContent = 'CRITICAL \u00B7 OVERLOAD';
       }
 
-      // Left / Right Voltage & Percentage Indicators
-      const lPct = Math.round(m.leftVoltRatio * 100);
-      const rPct = Math.round(m.rightVoltRatio * 100);
-      this.dom.motorLeftVolt.textContent = m.leftVoltage.toFixed(1) + ' V';
-      this.dom.motorRightVolt.textContent = m.rightVoltage.toFixed(1) + ' V';
-      this.dom.motorLeftPct.textContent = lPct + '%';
-      this.dom.motorRightPct.textContent = rPct + '%';
-      this.dom.motorLeftVbar.style.width = lPct + '%';
-      this.dom.motorRightVbar.style.width = rPct + '%';
+      // Left / Right Voltage & Percentage Indicators (exact 0..100% summing to 100%)
+      this.dom.motorLeftVolt.textContent = dist.leftVoltage.toFixed(1) + ' V';
+      this.dom.motorRightVolt.textContent = dist.rightVoltage.toFixed(1) + ' V';
+      this.dom.motorLeftPct.textContent = dist.leftPct + '%';
+      this.dom.motorRightPct.textContent = dist.rightPct + '%';
+      this.dom.motorLeftVbar.style.width = dist.leftPct + '%';
+      this.dom.motorRightVbar.style.width = dist.rightPct + '%';
 
       // Left / Right Motor Speed (RPM) Indicators & Spinning Rotors
       const lRpm = Math.round(m.leftRpm);
@@ -2965,10 +3068,10 @@
       this.dom.motorRightRotor.setAttribute('transform', 'rotate(' + (-m.rightRotorDeg).toFixed(1) + ' 22 22)');
 
       // Surging / Overloaded card highlight feedback
-      this.dom.motorLeftCard.classList.toggle('is-surging', m.leftVoltRatio > 0.62 && m.leftVoltRatio <= 0.76);
-      this.dom.motorLeftCard.classList.toggle('is-overloaded', m.leftVoltRatio > 0.76);
-      this.dom.motorRightCard.classList.toggle('is-surging', m.rightVoltRatio > 0.62 && m.rightVoltRatio <= 0.76);
-      this.dom.motorRightCard.classList.toggle('is-overloaded', m.rightVoltRatio > 0.76);
+      this.dom.motorLeftCard.classList.toggle('is-surging', dist.leftPct > 60 && dist.leftPct <= 75);
+      this.dom.motorLeftCard.classList.toggle('is-overloaded', dist.leftPct > 75);
+      this.dom.motorRightCard.classList.toggle('is-surging', dist.rightPct > 60 && dist.rightPct <= 75);
+      this.dom.motorRightCard.classList.toggle('is-overloaded', dist.rightPct > 75);
     }
 
     /* ----------------------------------------------------------------------
