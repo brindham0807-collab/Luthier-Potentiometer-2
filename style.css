@@ -2219,6 +2219,33 @@ kbd {
   color: #8bf0ca;
 }
 
+.locked-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(200, 109, 59, 0.16);
+  border: 1px solid rgba(200, 109, 59, 0.52);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f3b088;
+}
+
+.track-card.is-locked {
+  opacity: 0.68;
+  filter: saturate(0.7);
+  border-color: rgba(200, 109, 59, 0.25);
+}
+
+.track-card.is-locked:hover {
+  transform: none;
+  border-color: rgba(200, 109, 59, 0.52);
+}
+
+.track-card.is-locked-shake {
+  animation: comboShake 280ms ease;
+}
+
 /* ==========================================================================
    PHASE 7: HAZARD WARNINGS, TENSION CHALLENGE & TARGET FRET ZONE
    ========================================================================== */

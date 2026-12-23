@@ -18,7 +18,7 @@
   const MAX_TIME_CAP = 99.9;        // Safe HUD display ceiling
   const LEVEL_START_TIME = Object.freeze({
     rosewood: 90.0,
-    spruce: 55.0,
+    spruce: 52.0,
     brass: 50.0
   });
   const TUTORIAL_STEPS = [
@@ -103,41 +103,47 @@
     {
       id: 'spruce',
       level: 2,
-      name: 'Spruce Switchback',
+      name: 'Advanced Workshop',
       difficulty: 'MEDIUM',
-      lengthLabel: '2.4 KM',
-      trackWidth: 148,
-      description: 'Rhythmic S-curves inspired by acoustic bracing and crisp fret spacing.',
+      lengthLabel: '2.6 KM',
+      laps: 3,
+      trackWidth: 146,
+      playerMaxSpeed: 525,
+      playerAccel: 465,
+      optimalBand: 0.08,
+      streakDuration: 3.8,
+      scoreFactor: 1.25,
+      driftPull: 0.075,
+      description: 'Multi-node resonance circuit with faster twin motors, tight voltage swings, and moving hazards.',
       accent: '#4fb08d',
       voltageColor: '#72e6bc',
-      surface: '#232421',
+      surface: '#202623',
       theme: {
-        bgCenter: '#1f261e',
-        bgMid: '#151a15',
-        bgEdge: '#0b0e0c',
-        plankBase: '#283024',
-        plankAlt: '#22281f',
-        plankGrain: 'rgba(160, 224, 190, 0.04)',
-        matBg: 'rgba(24, 48, 39, 0.56)',
-        matGrid: 'rgba(79, 176, 141, 0.1)',
-        wallColor: '#3a4232',
-        railColor: '#4fb08d',
-        wirePrimary: '#4fb08d',
-        wireSecondary: '#d8b46c',
-        lampColor: 'rgba(130, 232, 196, 0.14)',
+        bgCenter: '#1b2b25',
+        bgMid: '#121d18',
+        bgEdge: '#090f0c',
+        plankBase: '#203028',
+        plankAlt: '#1b2821',
+        plankGrain: 'rgba(138, 228, 192, 0.05)',
+        matBg: 'rgba(18, 46, 38, 0.6)',
+        matGrid: 'rgba(79, 176, 141, 0.12)',
+        wallColor: '#2d4035',
+        railColor: '#56c79e',
+        wirePrimary: '#56c79e',
+        wireSecondary: '#e8c068',
+        lampColor: 'rgba(114, 238, 196, 0.17)',
         infieldStyle: 'fholes',
-        soundboardTint: '#4b4630',
-        soundboardEdge: '#6ccfa9',
+        soundboardTint: '#324034',
+        soundboardEdge: '#72e6bc',
         beaconColor: '#72e6bc',
         motorGlow: '#72e6bc',
-        benchTint: '#3e3524',
+        benchTint: '#2b3629',
         subtitle: 'Spruce Resonance Lab'
       },
       controlPoints: [
-        [-520, -260], [-140, -320], [180, -140],
-        [490, -280], [640, 30], [400, 260],
-        [120, 120], [-160, 320], [-520, 220],
-        [-640, -40]
+        [-560, -280], [-240, -340], [40, -180], [280, -330],
+        [560, -240], [690, -20], [520, 220], [260, 120],
+        [40, 340], [-240, 250], [-490, 300], [-690, 30]
       ]
     },
     {
@@ -445,14 +451,15 @@
       { type: 'narrow',    frac: 0.89, gapRatio: 0.72 }
     ],
     spruce: [
-      { type: 'wire',      frac: 0.13, side: 1 },
-      { type: 'imbalance', frac: 0.24, pullDir: -1, strength: 0.72 },
-      { type: 'barrier',   frac: 0.36, speed: 1.85, widthRatio: 0.40 },
-      { type: 'tension',   frac: 0.49, duration: 2.9, tolerance: 11 },
-      { type: 'narrow',    frac: 0.62, gapRatio: 0.58 },
-      { type: 'wire',      frac: 0.74, side: -1 },
-      { type: 'barrier',   frac: 0.84, speed: 2.05, widthRatio: 0.38 },
-      { type: 'tension',   frac: 0.92, duration: 2.9, tolerance: 11 }
+      { type: 'wire',      frac: 0.11, side: 1 },
+      { type: 'imbalance', frac: 0.21, pullDir: -1, strength: 0.74 },
+      { type: 'barrier',   frac: 0.32, speed: 2.0, widthRatio: 0.40 },
+      { type: 'tension',   frac: 0.43, duration: 2.8, tolerance: 10 },
+      { type: 'narrow',    frac: 0.54, gapRatio: 0.56 },
+      { type: 'wire',      frac: 0.65, side: -1 },
+      { type: 'imbalance', frac: 0.75, pullDir: 1, strength: 0.78 },
+      { type: 'barrier',   frac: 0.84, speed: 2.2, widthRatio: 0.40 },
+      { type: 'tension',   frac: 0.93, duration: 2.8, tolerance: 10 }
     ],
     brass: [
       { type: 'wire',      frac: 0.10, side: -1 },
@@ -753,6 +760,7 @@
     constructor() {
       this.potPos = 0;         // -1 (100% L / 0% R) .. 0 (50% / 50%) .. +1 (0% L / 100% R)
       this.mode = 'hold';      // 'hold' (manual tune) | 'auto' (spring return)
+      this.optimalBand = 0.10; // Tightens on higher difficulty levels!
       this.isDragging = false;
       this.leftPct = 50;       // Integer 0..100, always leftPct + rightPct === 100
       this.rightPct = 50;
@@ -851,12 +859,13 @@
         : (this.potPos >= 0.999 ? 'right' : 'none');
 
       const imb = Math.abs(this.potPos);
-      if (imb <= 0.10) {
+      const band = this.optimalBand || 0.10;
+      if (imb <= band) {
         this.balanceState = 'optimal';
-        this.efficiency = 1.0 - (imb / 0.10) * 0.02;
+        this.efficiency = 1.0 - (imb / band) * 0.02;
       } else if (imb <= 0.50) {
         this.balanceState = 'tilted';
-        this.efficiency = 0.98 - ((imb - 0.10) / 0.40) * 0.20;
+        this.efficiency = 0.98 - ((imb - band) / (0.50 - band)) * 0.20;
       } else {
         this.balanceState = 'overload';
         this.efficiency = 0.78 - ((imb - 0.50) / 0.50) * 0.30;
@@ -928,6 +937,12 @@
       this.difficulty = blueprint.difficulty;
       this.lengthLabel = blueprint.lengthLabel;
       this.laps = blueprint.laps || TOTAL_LAPS;
+      this.playerMaxSpeed = blueprint.playerMaxSpeed || 485;
+      this.playerAccel = blueprint.playerAccel || 430;
+      this.optimalBand = blueprint.optimalBand || 0.10;
+      this.streakDuration = blueprint.streakDuration || 3.2;
+      this.scoreFactor = blueprint.scoreFactor || 1.0;
+      this.driftPull = blueprint.driftPull || 0;
       this.trackWidth = blueprint.trackWidth;
       this.description = blueprint.description;
       this.accent = blueprint.accent;
@@ -1625,28 +1640,56 @@
           ctx.stroke();
         }
       } else if (th.infieldStyle === 'fholes') {
-        // Level 2: Twin Archtop / Violin f-holes & harmonic brace inlay
-        ctx.strokeStyle = th.soundboardEdge;
-        ctx.globalAlpha = 0.72;
-        ctx.lineWidth = 2;
+        // Level 2: Spruce Resonance Lab — Expanding Soundwaves, Equalizer & Twin f-holes
+        // Rotating brass vernier compass ring
+        ctx.save();
+        ctx.rotate(timeSec * 0.18);
+        ctx.strokeStyle = 'rgba(114, 230, 188, 0.34)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 12]);
         ctx.beginPath();
-        ctx.moveTo(-r * 0.7, -r * 0.42);
-        ctx.lineTo(r * 0.7, r * 0.42);
-        ctx.moveTo(r * 0.7, -r * 0.42);
-        ctx.lineTo(-r * 0.7, r * 0.42);
+        ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Animated expanding acoustic resonance ripples synced to motor RPM
+        const rippleRate = 0.55 + envState.speedRatio * 0.95;
+        for (let k = 0; k < 2; k++) {
+          const phase = (timeSec * rippleRate + k * 0.5) % 1;
+          ctx.strokeStyle = th.soundboardEdge;
+          ctx.globalAlpha = (1 - phase) * 0.42;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * (0.28 + phase * 0.72), r * (0.22 + phase * 0.58), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
 
+        // Animated 10-bar Resonance Equalizer along centerline
+        const barCount = 10;
+        const eqW = r * 0.96;
+        const barStep = eqW / barCount;
+        ctx.fillStyle = th.soundboardEdge;
+        for (let i = 0; i < barCount; i++) {
+          const hNorm = 0.25 + 0.75 * Math.abs(Math.sin(timeSec * (3.2 + envState.speedRatio * 4.5) + i * 0.75));
+          const bh = r * 0.44 * hNorm;
+          ctx.globalAlpha = 0.28 + hNorm * 0.32;
+          ctx.fillRect(-eqW * 0.5 + i * barStep + 2, -bh * 0.5, Math.max(3, barStep - 4), bh);
+        }
+        ctx.globalAlpha = 1;
+
+        // Twin violin f-holes
         [-1, 1].forEach((dir) => {
           ctx.save();
           ctx.scale(dir, 1);
-          ctx.fillStyle = '#0c100d';
+          ctx.fillStyle = '#09100c';
           ctx.strokeStyle = th.soundboardEdge;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.moveTo(r * 0.22, -r * 0.44);
-          ctx.bezierCurveTo(r * 0.55, -r * 0.22, r * 0.16, r * 0.14, r * 0.42, r * 0.42);
-          ctx.bezierCurveTo(r * 0.26, r * 0.2, r * 0.62, -r * 0.16, r * 0.34, -r * 0.44);
+          ctx.moveTo(r * 0.28, -r * 0.46);
+          ctx.bezierCurveTo(r * 0.60, -r * 0.22, r * 0.22, r * 0.14, r * 0.46, r * 0.44);
+          ctx.bezierCurveTo(r * 0.30, r * 0.20, r * 0.66, -r * 0.16, r * 0.39, -r * 0.46);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
@@ -2492,7 +2535,8 @@
       this.audio = new AudioEngine(() => this.settings);
 
       this.tracks = TRACKS.map((bp) => new Track(bp));
-      this.activeTrack = this.getTrackById(this.settings.trackId);
+      const initialTrack = this.getTrackById(this.settings.trackId);
+      this.activeTrack = this.isTrackUnlocked(initialTrack.id) ? initialTrack : this.tracks[0];
 
       // Game states: 'loading' | 'menu' | 'racing' | 'paused' | 'finished' | 'standby'
       this.state = 'loading';
@@ -2877,7 +2921,20 @@
       this.activeModalId = null;
     }
 
+    isTrackUnlocked(trackId) {
+      if (trackId === 'rosewood') return true;
+      const done = Array.isArray(this.settings.completedLevels) ? this.settings.completedLevels : [];
+      if (trackId === 'spruce') return done.includes('rosewood');
+      return true;
+    }
+
     startRace(explicitTrackId) {
+      const targetId = explicitTrackId || this.activeTrack.id;
+      if (!this.isTrackUnlocked(targetId)) {
+        this.audio.comboBreak();
+        this.showToast('Complete Level 1 (Beginner Workshop) to unlock Level 2!');
+        return false;
+      }
       if (explicitTrackId) {
         this.selectTrack(explicitTrackId, true);
       }
@@ -2887,7 +2944,10 @@
       this.skidMarks.length = 0;
       this.particles.length = 0;
       this.floatingTexts.length = 0;
+      this.motors.optimalBand = this.activeTrack.optimalBand || 0.10;
       this.motors.reset();
+      this.playerCar.maxSpeed = this.activeTrack.playerMaxSpeed || 485;
+      this.playerCar.accel = this.activeTrack.playerAccel || 430;
       this.comboSys.reset();
       this.activeTrack.obstacleSystem.resetCooldowns();
       this.tensionChallenge = null;
@@ -2999,12 +3059,11 @@
     }
 
     placeRivalsOnGrid(track) {
-      const levelSpeedBonus = (this.activeTrack.level - 1) * 32;
-      const baseA = track.id === 'rosewood' ? 235 : 295;
-      const baseB = track.id === 'rosewood' ? 265 : 325;
+      const baseA = track.id === 'rosewood' ? 235 : (track.id === 'spruce' ? 325 : 365);
+      const baseB = track.id === 'rosewood' ? 265 : (track.id === 'spruce' ? 360 : 395);
       const configs = [
-        { laneOffset: -42, back: 0, speed: baseA + levelSpeedBonus },
-        { laneOffset: 42, back: -20, speed: baseB + levelSpeedBonus }
+        { laneOffset: -42, back: 0, speed: baseA },
+        { laneOffset: 42, back: -20, speed: baseB }
       ];
       this.raceRivals.forEach((rival, idx) => {
         const cfg = configs[idx];
@@ -3299,7 +3358,8 @@
     }
 
     awardComboEvent(steps, basePoints, label, timeBonus, timeEventKey) {
-      const res = this.comboSys.addCombo(steps, basePoints);
+      const scaledBase = Math.round((basePoints || 100) * (this.activeTrack.scoreFactor || 1.0));
+      const res = this.comboSys.addCombo(steps, scaledBase);
       this.audio.comboUp(res.multiplier);
       const timeAdded = timeBonus > 0 && timeEventKey
         ? this.extendCountdown(timeBonus, timeEventKey)
@@ -3345,10 +3405,14 @@
       }
       if (!isTimeout) {
         if (!Array.isArray(this.settings.completedLevels)) this.settings.completedLevels = [];
+        const wasUnlockedL2 = this.settings.completedLevels.includes('rosewood');
         if (!this.settings.completedLevels.includes(this.activeTrack.id)) {
           this.settings.completedLevels.push(this.activeTrack.id);
           StorageService.save(this.settings);
           this.buildTrackCards();
+        }
+        if (!wasUnlockedL2 && this.activeTrack.id === 'rosewood') {
+          this.showToast('Level 2 — Advanced Workshop UNLOCKED!');
         }
       }
       if (this.dom.finishPos) this.dom.finishPos.textContent = this.formatOrdinal(this.racePosition);
@@ -3384,6 +3448,19 @@
     }
 
     selectTrack(trackId, silent) {
+      if (!this.isTrackUnlocked(trackId)) {
+        if (!silent) {
+          this.audio.comboBreak();
+          const card = this.dom.trackCardsContainer.querySelector('[data-track-id="' + trackId + '"]');
+          if (card) {
+            card.classList.remove('is-locked-shake');
+            void card.offsetWidth;
+            card.classList.add('is-locked-shake');
+          }
+          this.showToast('Locked — Complete Level 1 (Beginner Workshop) first!');
+        }
+        return false;
+      }
       const track = this.getTrackById(trackId);
       this.activeTrack = track;
       this.settings.trackId = track.id;
@@ -3421,11 +3498,15 @@
       container.innerHTML = '';
 
       this.tracks.forEach((track) => {
+        const unlocked = this.isTrackUnlocked(track.id);
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'track-card' + (track.id === this.activeTrack.id ? ' is-selected' : '');
+        card.className = 'track-card' +
+          (track.id === this.activeTrack.id ? ' is-selected' : '') +
+          (!unlocked ? ' is-locked' : '');
         card.setAttribute('data-track-id', track.id);
         card.setAttribute('aria-pressed', track.id === this.activeTrack.id ? 'true' : 'false');
+        card.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
 
         const badgeRow = document.createElement('div');
         badgeRow.className = 'track-badge-row';
@@ -3435,7 +3516,12 @@
         badge.textContent = 'LEVEL ' + String(track.level).padStart(2, '0');
         badgeRow.appendChild(badge);
 
-        if (Array.isArray(this.settings.completedLevels) && this.settings.completedLevels.includes(track.id)) {
+        if (!unlocked) {
+          const lock = document.createElement('span');
+          lock.className = 'locked-pill';
+          lock.textContent = '\uD83D\uDD12 LOCKED';
+          badgeRow.appendChild(lock);
+        } else if (Array.isArray(this.settings.completedLevels) && this.settings.completedLevels.includes(track.id)) {
           const done = document.createElement('span');
           done.className = 'completed-pill';
           done.textContent = 'COMPLETED \u2713';
@@ -4026,10 +4112,17 @@
         this.updateTutorial(dt);
         const speedNorm = clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1);
 
+        // Subtle harmonic voltage drift on Advanced Workshop+ so players continuously tune
+        if (this.activeTrack.driftPull && !this.motors.isDragging && this.playerCar.speed > 130) {
+          const pull = Math.sin(this.elapsed * 1.45) * this.activeTrack.driftPull * dt;
+          this.motors.setPotPosition(this.motors.potPos + pull, false);
+        }
+
         // Balanced voltage streak combo & overload combo-break monitoring
+        const streakSecs = this.activeTrack.streakDuration || 3.2;
         if (this.motors.balanceState === 'optimal' && this.playerCar.speed > 110) {
           this.comboSys.overloadTimer = 0;
-          this.comboSys.balanceCharge += dt / 3.2;
+          this.comboSys.balanceCharge += dt / streakSecs;
           if (this.comboSys.balanceCharge >= 1.0) {
             this.comboSys.balanceCharge -= 1.0;
             this.comboSys.balancedSteps += 1;
