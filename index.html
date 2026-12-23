@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 13 BUILD
+          CHASSIS G0554 &middot; PHASE 14 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v1.2.0 &middot; Phase 13 Collisions &amp; Rules</span>
+            <span class="version-tag">v1.3.0 &middot; Phase 14 HUD Design</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -242,6 +242,11 @@
             <span id="hud-cp-pill" class="cp-pill mono">CP 0/3</span>
             <span id="hud-stability-pill" class="stability-pill mono" data-state="stable">STAB 100%</span>
           </div>
+          <!-- Phase 14: Live Current Objective Strip -->
+          <div id="hud-objective-bar" class="hud-objective-bar mono" data-mode="normal" role="status" aria-live="polite">
+            <span class="obj-tag">OBJECTIVE</span>
+            <span id="hud-objective-text" class="obj-text">Pass Checkpoint 1 / 3</span>
+          </div>
           <!-- Phase 7: Upcoming Obstacle Warning Indicator -->
           <div id="hud-hazard-alert" class="hazard-alert mono is-hidden" role="status" aria-live="polite" data-kind="wire">
             <span id="hud-hazard-icon" aria-hidden="true">&#9888;</span>
@@ -261,7 +266,10 @@
 
           <div id="hud-combo-box" class="combo-box" data-tier="1" aria-label="Score and combo">
             <div class="combo-top">
-              <span id="hud-score" class="score-num mono">0</span>
+              <div class="score-stack">
+                <span class="hud-label">SCORE</span>
+                <span id="hud-score" class="score-num mono">0</span>
+              </div>
               <span id="hud-combo-mult" class="combo-mult mono">1&times;</span>
             </div>
             <div class="combo-sub-row">

@@ -2761,6 +2761,8 @@
         hudProgressFill: document.getElementById('hud-progress-fill'),
         hudProgressPct: document.getElementById('hud-progress-pct'),
         hudCpPill: document.getElementById('hud-cp-pill'),
+        hudObjectiveBar: document.getElementById('hud-objective-bar'),
+        hudObjectiveText: document.getElementById('hud-objective-text'),
         hudStabilityPill: document.getElementById('hud-stability-pill'),
         hudCountdownBox: document.getElementById('hud-countdown-box'),
         hudCountdown: document.getElementById('hud-countdown'),
@@ -3466,6 +3468,7 @@
             this.checkpointsCleared === cps.length ? 'CP 3/3 — GO FINISH!' : ('CP ' + this.checkpointsCleared + '/3'),
             '#82edc5'
           );
+          this.updateHud();
         }
       }
     }
@@ -3629,6 +3632,7 @@
       if (res.combo >= 3) {
         this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 10, color);
       }
+      this.updateHud();
       return res;
     }
 
@@ -3640,6 +3644,7 @@
         this.spawnFloatingText(this.playerCar.x, this.playerCar.y, 'COMBO BROKEN!', '#ff8d6b');
         this.showToast('Combo broken — ' + reason);
       }
+      this.updateHud();
     }
 
     spawnVictoryConfetti() {
@@ -4354,7 +4359,7 @@
       this.motors.setPotPosition(0, false);
       this.audio.balanceSnap();
       this.pluckStrings(0.45);
-      this.updateMotorConsoleUI();
+      this.updateHud();
       this.showToast('Voltage balanced 50 / 50 (6.0V / 6.0V)');
     }
 
@@ -4866,6 +4871,38 @@
       }
     }
 
+    computeCurrentObjective() {
+      const ch = this.tensionChallenge;
+      if (ch) {
+        const tgtLabel = ch.targetPct < 50 ? (100 - ch.targetPct) + '% L' : ch.targetPct + '% R';
+        return ch.isFinale
+          ? { mode: 'finale', text: 'FINAL SPRINT: Lock ' + tgtLabel + ' & finish!' }
+          : { mode: 'tension', text: 'Slide pot to ' + tgtLabel + ' before snap!' };
+      }
+      if (this.motors.balanceState === 'overload') {
+        return { mode: 'danger', text: 'Rebalance voltage to 50/50 immediately!' };
+      }
+      if (this.tutorial && this.tutorial.active && !this.tutorial.dismissed && this.tutorial.step < TUTORIAL_STEPS.length) {
+        return {
+          mode: 'normal',
+          text: 'Tutorial ' + (this.tutorial.step + 1) + '/' + TUTORIAL_STEPS.length + ': ' + TUTORIAL_STEPS[this.tutorial.step].title
+        };
+      }
+      const totalLapsForLevel = this.activeTrack.laps || TOTAL_LAPS;
+      if (this.checkpointsCleared >= 3) {
+        return {
+          mode: 'finish',
+          text: this.lap === totalLapsForLevel
+            ? 'Cross finish line to complete Level ' + this.activeTrack.level + '!'
+            : 'Cross finish line (Lap ' + this.lap + '/' + totalLapsForLevel + ')'
+        };
+      }
+      return {
+        mode: 'normal',
+        text: 'Pass Checkpoint ' + (this.checkpointsCleared + 1) + ' / 3 (Lap ' + this.lap + '/' + totalLapsForLevel + ')'
+      };
+    }
+
     updateHud() {
       const speedKmh = Math.round(Math.abs(this.playerCar.speed) * 0.42);
       const ratio = clamp(speedKmh / 205, 0, 1);
@@ -4882,6 +4919,11 @@
       if (this.dom.hudCpPill) {
         this.dom.hudCpPill.textContent = 'CP ' + this.checkpointsCleared + '/3';
         this.dom.hudCpPill.classList.toggle('is-complete', this.checkpointsCleared >= 3);
+      }
+      if (this.dom.hudObjectiveBar && this.dom.hudObjectiveText) {
+        const obj = this.computeCurrentObjective();
+        this.dom.hudObjectiveBar.setAttribute('data-mode', obj.mode);
+        this.dom.hudObjectiveText.textContent = obj.text;
       }
 
       if (this.dom.hudStabilityPill) {

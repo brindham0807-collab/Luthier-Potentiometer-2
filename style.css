@@ -1506,6 +1506,80 @@ kbd {
   color: #8bf0ca;
 }
 
+.hud-objective-bar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(14, 10, 7, 0.88);
+  border: 1px solid rgba(216, 155, 60, 0.34);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.65rem;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.obj-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(216, 155, 60, 0.18);
+  color: var(--brass-bright);
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  flex-shrink: 0;
+}
+
+.obj-text {
+  color: var(--ivory);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-objective-bar[data-mode="finish"] {
+  border-color: rgba(79, 176, 141, 0.65);
+}
+
+.hud-objective-bar[data-mode="finish"] .obj-tag {
+  background: rgba(79, 176, 141, 0.22);
+  color: #8bf0ca;
+}
+
+.hud-objective-bar[data-mode="tension"] {
+  border-color: rgba(218, 138, 255, 0.72);
+}
+
+.hud-objective-bar[data-mode="tension"] .obj-tag {
+  background: rgba(218, 138, 255, 0.22);
+  color: #ecc2ff;
+}
+
+.hud-objective-bar[data-mode="danger"] {
+  border-color: rgba(255, 102, 74, 0.78);
+}
+
+.hud-objective-bar[data-mode="danger"] .obj-tag {
+  background: rgba(255, 102, 74, 0.24);
+  color: #ffad96;
+}
+
+.hud-objective-bar[data-mode="finale"] {
+  border-color: rgba(247, 210, 121, 0.85);
+  box-shadow: 0 0 18px rgba(244, 200, 114, 0.3);
+}
+
+.score-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
 .rules-panel {
   padding: 10px 14px;
   border-radius: var(--radius-md);
@@ -2849,6 +2923,120 @@ kbd {
     display: none;
   }
 
+  .hud-layer {
+    padding: 8px;
+  }
+
+  .hud-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .hud-top-left {
+    width: 100%;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hud-cluster {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 0.72fr));
+    gap: 4px;
+  }
+
+  .hud-stat-box {
+    min-width: 0;
+    padding: 4px 6px;
+  }
+
+  .hud-value {
+    font-size: 0.74rem;
+  }
+
+  .hud-track-text {
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-progress-wrap {
+    width: 100%;
+    padding: 4px 7px;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hud-progress-track {
+    min-width: 48px;
+    flex: 1 1 auto;
+  }
+
+  .hud-progress-label {
+    display: none;
+  }
+
+  .hud-progress-pct {
+    min-width: 24px;
+    font-size: 0.58rem;
+  }
+
+  .cp-pill,
+  .stability-pill {
+    padding: 2px 5px;
+    font-size: 0.52rem;
+  }
+
+  .hud-objective-bar {
+    width: 100%;
+    font-size: 0.58rem;
+    padding: 3px 7px;
+  }
+
+  .hud-center-cluster {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .countdown-box,
+  .combo-box {
+    min-width: 0;
+    padding: 4px 8px;
+  }
+
+  .countdown-num {
+    font-size: 1rem;
+  }
+
+  .score-num {
+    font-size: 0.86rem;
+  }
+
+  .hud-actions {
+    width: 100%;
+    display: flex;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .hud-btn {
+    padding: 5px 10px;
+    font-size: 0.68rem;
+  }
+
+  .toast {
+    top: auto;
+    bottom: 205px;
+    max-width: calc(100vw - 24px);
+    font-size: 0.66rem;
+    padding: 6px 12px;
+  }
+
   .controls-grid {
     grid-template-columns: 1fr;
   }
@@ -2857,27 +3045,103 @@ kbd {
     display: none;
   }
 
-  .hud-stat-box {
-    min-width: 58px;
-    padding: 5px 9px;
-  }
-
   .touch-controls {
     display: flex;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .touch-group {
+    gap: 5px;
+  }
+
+  .touch-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 9px;
+    font-size: 0.66rem;
   }
 
   .hud-bottom {
-    margin-bottom: 66px;
+    margin-bottom: 56px;
+    width: 100%;
     justify-content: center;
   }
 
+  /* Compact stacked mobile twin-motor console fitting 100% inside 390px */
   .pot-console {
     width: 100%;
-    grid-template-columns: 82px minmax(130px, 1fr) 82px;
+    max-width: 100%;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "left right"
+      "center center";
+    gap: 6px;
+    padding: 7px;
+  }
+
+  #motor-left-card { grid-area: left; }
+  #motor-right-card { grid-area: right; }
+  .pot-center { grid-area: center; gap: 4px; }
+
+  .motor-card {
+    padding: 5px 7px;
+    gap: 3px;
+  }
+
+  .motor-card-top {
+    justify-content: space-between;
+  }
+
+  .motor-card-right .motor-card-top {
+    justify-content: space-between;
+  }
+
+  .motor-metrics,
+  .motor-metrics.align-right {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
+    gap: 4px;
   }
 
   .motor-tag {
     display: none;
+  }
+
+  .motor-volt {
+    font-size: 0.78rem;
+  }
+
+  .motor-rpm {
+    font-size: 0.54rem;
+  }
+
+  .pot-center-header {
+    gap: 4px;
+  }
+
+  .pot-chip-btn {
+    font-size: 0.52rem;
+    padding: 2px 6px;
+  }
+
+  .balance-badge {
+    font-size: 0.52rem;
+    padding: 2px 6px;
+  }
+
+  .pot-fret-track {
+    height: 28px;
+  }
+
+  .tutorial-card,
+  .tension-challenge {
+    bottom: 215px;
+    width: calc(100vw - 16px);
   }
 }
 
