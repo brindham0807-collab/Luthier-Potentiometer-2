@@ -295,6 +295,329 @@
         window.setTimeout(() => this.playTone(n, 0.22, 'triangle', 0.09), idx * 95);
       });
     }
+
+    electricZap() {
+      this.playTone(920, 0.07, 'sawtooth', 0.08);
+      window.setTimeout(() => this.playTone(210, 0.14, 'square', 0.07), 35);
+    }
+
+    tensionAlert() {
+      this.playTone(415.3, 0.16, 'sawtooth', 0.07);
+      this.playTone(440.0, 0.18, 'triangle', 0.06); // Intentional minor-2nd dissonance!
+    }
+
+    tensionResolve() {
+      this.playTone(440.0, 0.16, 'triangle', 0.08);
+      this.playTone(554.37, 0.18, 'triangle', 0.07);
+      this.playTone(659.25, 0.24, 'sine', 0.08);
+    }
+
+    tensionFail() {
+      this.playTone(196.0, 0.24, 'sawtooth', 0.09);
+      this.playTone(207.65, 0.26, 'sawtooth', 0.08); // Low dissonant twang
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     PHASE 7: TRACK OBSTACLES & DISSONANT STRING TENSION SYSTEM
+     ------------------------------------------------------------------------ */
+  const OBSTACLE_BLUEPRINTS = {
+    rosewood: [
+      { type: 'wire',      frac: 0.18, side: -1 },
+      { type: 'tension',   frac: 0.36, duration: 3.6, tolerance: 14 },
+      { type: 'barrier',   frac: 0.54, speed: 1.35, widthRatio: 0.36 },
+      { type: 'imbalance', frac: 0.71, pullDir: 1, strength: 0.62 },
+      { type: 'narrow',    frac: 0.86, gapRatio: 0.66 }
+    ],
+    spruce: [
+      { type: 'wire',      frac: 0.13, side: 1 },
+      { type: 'imbalance', frac: 0.24, pullDir: -1, strength: 0.72 },
+      { type: 'barrier',   frac: 0.36, speed: 1.85, widthRatio: 0.40 },
+      { type: 'tension',   frac: 0.49, duration: 2.9, tolerance: 11 },
+      { type: 'narrow',    frac: 0.62, gapRatio: 0.58 },
+      { type: 'wire',      frac: 0.74, side: -1 },
+      { type: 'barrier',   frac: 0.84, speed: 2.05, widthRatio: 0.38 },
+      { type: 'tension',   frac: 0.92, duration: 2.9, tolerance: 11 }
+    ],
+    brass: [
+      { type: 'wire',      frac: 0.10, side: -1 },
+      { type: 'barrier',   frac: 0.20, speed: 2.35, widthRatio: 0.42 },
+      { type: 'tension',   frac: 0.30, duration: 2.4, tolerance: 9 },
+      { type: 'imbalance', frac: 0.40, pullDir: 1, strength: 0.82 },
+      { type: 'narrow',    frac: 0.50, gapRatio: 0.52 },
+      { type: 'wire',      frac: 0.60, side: 1 },
+      { type: 'barrier',   frac: 0.70, speed: 2.55, widthRatio: 0.42 },
+      { type: 'imbalance', frac: 0.79, pullDir: -1, strength: 0.86 },
+      { type: 'tension',   frac: 0.87, duration: 2.4, tolerance: 9 },
+      { type: 'narrow',    frac: 0.94, gapRatio: 0.54 }
+    ]
+  };
+
+  const HAZARD_META = {
+    wire:      { icon: '\u26A1', label: 'LIVE WIRE AHEAD' },
+    barrier:   { icon: '\u26A0', label: 'MOVING BARRIER AHEAD' },
+    tension:   { icon: '\u266A', label: 'TENSION ZONE AHEAD' },
+    imbalance: { icon: '\u21C4', label: 'VOLTAGE SURGE AHEAD' },
+    narrow:    { icon: '\u21E5', label: 'NARROW CHICANE AHEAD' }
+  };
+
+  class ObstacleSystem {
+    constructor(track) {
+      this.track = track;
+      this.obstacles = [];
+      this.buildFromTrack();
+    }
+
+    buildFromTrack() {
+      const defs = OBSTACLE_BLUEPRINTS[this.track.id] || OBSTACLE_BLUEPRINTS.rosewood;
+      this.obstacles = defs.map((def, idx) => {
+        const dist = def.frac * this.track.totalLength;
+        const sample = this.track.sampleAtDistance(dist);
+        const warnDist = (dist - 155 + this.track.totalLength) % this.track.totalLength;
+        const warnSample = this.track.sampleAtDistance(warnDist);
+        return {
+          ...def,
+          id: idx,
+          dist,
+          x: sample.x,
+          y: sample.y,
+          tx: sample.tx,
+          ty: sample.ty,
+          nx: sample.nx,
+          ny: sample.ny,
+          angle: sample.angle,
+          warnX: warnSample.x,
+          warnY: warnSample.y,
+          warnAngle: warnSample.angle,
+          phase: idx * 1.7,
+          barrierOffset: 0,
+          cooldown: 0
+        };
+      });
+    }
+
+    resetCooldowns() {
+      for (let i = 0; i < this.obstacles.length; i++) {
+        this.obstacles[i].cooldown = 0;
+      }
+    }
+
+    update(dt, timeSec) {
+      const hw = this.track.trackWidth * 0.5;
+      for (let i = 0; i < this.obstacles.length; i++) {
+        const ob = this.obstacles[i];
+        if (ob.cooldown > 0) ob.cooldown = Math.max(0, ob.cooldown - dt);
+        if (ob.type === 'barrier') {
+          const maxShift = hw * (1 - ob.widthRatio * 0.92);
+          ob.barrierOffset = Math.sin(timeSec * ob.speed + ob.phase) * maxShift;
+        }
+      }
+    }
+
+    findUpcomingWarning(playerCar) {
+      const hw = this.track.trackWidth * 0.5;
+      const fx = Math.cos(playerCar.angle);
+      const fy = Math.sin(playerCar.angle);
+      let best = null;
+      let bestDist = 380;
+
+      for (let i = 0; i < this.obstacles.length; i++) {
+        const ob = this.obstacles[i];
+        const dx = ob.x - playerCar.x;
+        const dy = ob.y - playerCar.y;
+        const d = Math.hypot(dx, dy);
+        if (d > hw * 0.9 && d < bestDist) {
+          const dot = (dx * fx + dy * fy) / (d || 1);
+          if (dot > 0.45) {
+            bestDist = d;
+            best = ob;
+          }
+        }
+      }
+      return best;
+    }
+
+    render(ctx, timeSec, fxEnabled) {
+      const tw = this.track.trackWidth;
+      const hw = tw * 0.5 - 6;
+
+      for (let i = 0; i < this.obstacles.length; i++) {
+        const ob = this.obstacles[i];
+
+        // Painted approach warning chevrons ahead of EVERY obstacle
+        ctx.save();
+        ctx.translate(ob.warnX, ob.warnY);
+        ctx.rotate(ob.warnAngle);
+        const pulse = 0.35 + 0.35 * Math.sin(timeSec * 5.2 + ob.phase);
+        const warnColor = ob.type === 'tension'
+          ? 'rgba(218, 138, 255, ' + pulse.toFixed(2) + ')'
+          : (ob.type === 'wire' || ob.type === 'imbalance'
+            ? 'rgba(114, 230, 188, ' + pulse.toFixed(2) + ')'
+            : 'rgba(255, 138, 84, ' + pulse.toFixed(2) + ')');
+        ctx.strokeStyle = warnColor;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        [-10, 8].forEach((cx) => {
+          ctx.beginPath();
+          ctx.moveTo(cx - 10, -24);
+          ctx.lineTo(cx + 8, 0);
+          ctx.lineTo(cx - 10, 24);
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        // Main obstacle drawing
+        ctx.save();
+        ctx.translate(ob.x, ob.y);
+        ctx.rotate(ob.angle);
+
+        if (ob.type === 'wire') {
+          const yStart = ob.side * hw;
+          const yEnd = ob.side * 8;
+          // Anchor insulator posts
+          ctx.fillStyle = '#201812';
+          ctx.strokeStyle = '#72e6bc';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, yStart, 7, 0, Math.PI * 2);
+          ctx.arc(0, yEnd, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Jagged arcing live electricity cable
+          ctx.strokeStyle = '#72e6bc';
+          ctx.lineWidth = 3.2;
+          if (fxEnabled) {
+            ctx.shadowColor = '#72e6bc';
+            ctx.shadowBlur = 12;
+          }
+          ctx.beginPath();
+          ctx.moveTo(0, yStart);
+          const steps = 6;
+          for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            const jy = lerp(yStart, yEnd, t);
+            const jx = Math.sin(timeSec * 38 + s * 2.9 + ob.phase) * 9;
+            ctx.lineTo(jx, jy);
+          }
+          ctx.lineTo(0, yEnd);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fff9d6';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        } else if (ob.type === 'barrier') {
+          // Recessed brass slide groove
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillRect(-5, -hw, 10, hw * 2);
+          ctx.strokeStyle = 'rgba(216, 155, 60, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-5, -hw, 10, hw * 2);
+
+          // Sliding mahogany & brass caliper barrier
+          const barLen = tw * ob.widthRatio;
+          const by = ob.barrierOffset;
+          ctx.fillStyle = '#4e2716';
+          ctx.strokeStyle = '#ff9a62';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(-10, by - barLen * 0.5, 20, barLen, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          // Caution stripes
+          ctx.fillStyle = '#ffd27a';
+          for (let sy = by - barLen * 0.36; sy <= by + barLen * 0.36; sy += 16) {
+            ctx.fillRect(-8, sy - 3, 16, 6);
+          }
+        } else if (ob.type === 'tension') {
+          // Glowing violet acoustic tension mat
+          const zoneW = 68;
+          ctx.fillStyle = 'rgba(130, 52, 180, 0.24)';
+          ctx.strokeStyle = 'rgba(218, 138, 255, 0.65)';
+          ctx.lineWidth = 2;
+          ctx.fillRect(-zoneW * 0.5, -hw, zoneW, hw * 2);
+          ctx.strokeRect(-zoneW * 0.5, -hw, zoneW, hw * 2);
+
+          // 4 vibrating dissonant bronze strings across the track
+          for (let s = 0; s < 4; s++) {
+            const sx = -24 + s * 16;
+            const vib = Math.sin(timeSec * (28 + s * 7) + ob.phase) * 5.5;
+            ctx.strokeStyle = s % 2 === 0 ? '#f4c872' : '#e6a8ff';
+            ctx.lineWidth = 1.6 + s * 0.25;
+            ctx.beginPath();
+            ctx.moveTo(sx, -hw);
+            ctx.quadraticCurveTo(sx + vib, 0, sx, hw);
+            ctx.stroke();
+          }
+
+          // String bridge pegs on both edges
+          ctx.fillStyle = '#d89b3c';
+          ctx.fillRect(-30, -hw - 6, 60, 8);
+          ctx.fillRect(-30, hw - 2, 60, 8);
+        } else if (ob.type === 'imbalance') {
+          // Swirling copper voltage-induction coil pad
+          const rad = Math.min(46, hw * 0.66);
+          ctx.fillStyle = 'rgba(20, 40, 34, 0.62)';
+          ctx.strokeStyle = '#72e6bc';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.save();
+          ctx.rotate(timeSec * 3.8 * ob.pullDir);
+          ctx.setLineDash([10, 8]);
+          ctx.strokeStyle = '#f4c872';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad * 0.68, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = '#fff0cf';
+          ctx.font = 'bold 16px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ob.pullDir < 0 ? '\u21C7' : '\u21C9', 0, 1);
+        } else if (ob.type === 'narrow') {
+          // Twin mahogany/brass luthier clamps pinching the track into a narrow path
+          const gapHalf = tw * ob.gapRatio * 0.5;
+          const clampLen = 84;
+          const wallDepth = Math.max(14, hw - gapHalf);
+
+          [-1, 1].forEach((side) => {
+            const yTop = side === -1 ? -hw - 4 : gapHalf;
+            ctx.fillStyle = '#3b2113';
+            ctx.strokeStyle = '#ff9d66';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.roundRect(-clampLen * 0.5, yTop, clampLen, wallDepth + 4, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            // Brass screw plate accent
+            ctx.fillStyle = '#d89b3c';
+            ctx.fillRect(-10, side === -1 ? -hw + 2 : hw - 10, 20, 8);
+          });
+
+          // Center precision corridor guide stripe
+          ctx.strokeStyle = 'rgba(114, 230, 188, 0.52)';
+          ctx.setLineDash([8, 8]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-clampLen * 0.5, 0);
+          ctx.lineTo(clampLen * 0.5, 0);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.restore();
+      }
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -489,6 +812,7 @@
       this.bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
       this.computeMetrics();
       this.environment = new WorkshopEnvironment(this);
+      this.obstacleSystem = new ObstacleSystem(this);
     }
 
     buildSpline(points, subdivisions) {
@@ -2075,6 +2399,8 @@
       this.bestLap = Infinity;
       this.lastBumpSound = 0;
       this.toastTimer = 0;
+      this.flashTimer = 0;
+      this.tensionChallenge = null; // Active rapid potentiometer repositioning challenge
 
       // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks)
       this.skidMarks = [];
@@ -2152,6 +2478,14 @@
         hudProgressFill: document.getElementById('hud-progress-fill'),
         hudProgressPct: document.getElementById('hud-progress-pct'),
         hudStabilityPill: document.getElementById('hud-stability-pill'),
+        hudHazardAlert: document.getElementById('hud-hazard-alert'),
+        hudHazardIcon: document.getElementById('hud-hazard-icon'),
+        hudHazardText: document.getElementById('hud-hazard-text'),
+        tensionChallengeEl: document.getElementById('tension-challenge'),
+        tensionTimerText: document.getElementById('tension-timer-text'),
+        tensionTargetLabel: document.getElementById('tension-target-label'),
+        tensionBarFill: document.getElementById('tension-bar-fill'),
+        potTargetZone: document.getElementById('pot-target-zone'),
         hudSpeedValue: document.getElementById('hud-speed-value'),
         hudRpmArc: document.getElementById('hud-rpm-arc'),
         hudRpmNeedle: document.getElementById('hud-rpm-needle'),
@@ -2364,6 +2698,12 @@
           this.motors.isDragging = false;
           if (this.dom.potFretTrack) this.dom.potFretTrack.classList.remove('is-dragging');
         }
+        if (newState === 'menu' || newState === 'finished') {
+          this.tensionChallenge = null;
+          this.setFlash('none');
+          if (this.dom.hudHazardAlert) this.dom.hudHazardAlert.classList.add('is-hidden');
+          this.updateTensionUI();
+        }
       }
     }
 
@@ -2395,6 +2735,10 @@
       this.skidMarks.length = 0;
       this.particles.length = 0;
       this.motors.reset();
+      this.activeTrack.obstacleSystem.resetCooldowns();
+      this.tensionChallenge = null;
+      this.setFlash('none');
+      this.updateTensionUI();
       this.playerCar.resetToTrack(this.activeTrack, 0, 42);
       this.placeRivalsOnGrid(this.activeTrack);
       this.lap = 1;
@@ -2461,6 +2805,200 @@
       return pos + 'TH';
     }
 
+    setFlash(type) {
+      if (type === 'none') {
+        this.shell.removeAttribute('data-flash');
+        this.flashTimer = 0;
+      } else {
+        this.shell.setAttribute('data-flash', type);
+        this.flashTimer = 0.28;
+      }
+    }
+
+    triggerTensionChallenge(obstacle) {
+      if (this.tensionChallenge) return;
+      // Choose an exciting non-center target notch (22-34% or 66-78%)
+      const goRight = Math.random() < 0.5;
+      const targetPct = goRight
+        ? 66 + Math.floor(Math.random() * 14)
+        : 20 + Math.floor(Math.random() * 14);
+      this.tensionChallenge = {
+        targetPct,
+        tolerance: obstacle.tolerance || 12,
+        duration: obstacle.duration || 3.2,
+        remaining: obstacle.duration || 3.2,
+        holdTime: 0,
+        locking: false
+      };
+      this.audio.tensionAlert();
+      this.pluckStrings(1.25);
+      this.updateTensionUI();
+    }
+
+    updateTensionChallenge(dt) {
+      const ch = this.tensionChallenge;
+      if (!ch) return;
+
+      ch.remaining -= dt;
+      const currentSliderPct = this.motors.rightPct;
+      const inBand = Math.abs(currentSliderPct - ch.targetPct) <= ch.tolerance;
+      ch.locking = inBand;
+
+      if (inBand) {
+        ch.holdTime += dt;
+        if (ch.holdTime >= 0.22) {
+          // SUCCESS: Harmonic resolved!
+          this.tensionChallenge = null;
+          this.audio.tensionResolve();
+          this.setFlash('resolve');
+          this.motors.stability = 1.0;
+          const boost = 110;
+          this.playerCar.vx += Math.cos(this.playerCar.angle) * boost;
+          this.playerCar.vy += Math.sin(this.playerCar.angle) * boost;
+          this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 12, '#82edc5');
+          this.showToast('Harmonic resolved! +Speed surge');
+          this.updateTensionUI();
+          return;
+        }
+      } else {
+        ch.holdTime = Math.max(0, ch.holdTime - dt * 1.4);
+      }
+
+      if (ch.remaining <= 0) {
+        // FAIL: Dissonant snap penalty!
+        this.tensionChallenge = null;
+        this.audio.tensionFail();
+        this.setFlash('shock');
+        this.camShake = Math.max(this.camShake, 8);
+        this.playerCar.vx *= 0.62;
+        this.playerCar.vy *= 0.62;
+        this.playerCar.speed *= 0.62;
+        this.motors.stability = Math.max(0.25, this.motors.stability - 0.26);
+        this.motors.setPotPosition(clamp(this.motors.potPos + (Math.random() < 0.5 ? -0.5 : 0.5), -1, 1), false);
+        this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 10, '#e6a8ff');
+        this.showToast('Dissonant snap! Speed & stability lost');
+      }
+
+      this.updateTensionUI();
+    }
+
+    updateTensionUI() {
+      const ch = this.tensionChallenge;
+      const el = this.dom.tensionChallengeEl;
+      const zone = this.dom.potTargetZone;
+      if (!el || !zone) return;
+
+      if (!ch) {
+        el.classList.add('is-hidden');
+        zone.classList.add('is-hidden');
+        return;
+      }
+
+      el.classList.remove('is-hidden');
+      el.classList.toggle('is-locking', ch.locking);
+      zone.classList.remove('is-hidden');
+      zone.classList.toggle('is-hit', ch.locking);
+
+      const leftEdge = clamp(ch.targetPct - ch.tolerance, 0, 100);
+      const width = clamp(ch.tolerance * 2, 6, 100 - leftEdge);
+      zone.style.left = leftEdge + '%';
+      zone.style.width = width + '%';
+
+      const pctRatio = clamp(ch.remaining / ch.duration, 0, 1);
+      this.dom.tensionTimerText.textContent = Math.max(0, ch.remaining).toFixed(1) + 's';
+      this.dom.tensionBarFill.style.width = (pctRatio * 100).toFixed(1) + '%';
+      this.dom.tensionTargetLabel.textContent = ch.targetPct < 50
+        ? (100 - ch.targetPct) + '% L'
+        : ch.targetPct + '% R';
+    }
+
+    checkObstacleCollisions() {
+      const obs = this.activeTrack.obstacleSystem.obstacles;
+      const car = this.playerCar;
+      const tw = this.activeTrack.trackWidth;
+      const hw = tw * 0.5 - 6;
+
+      for (let i = 0; i < obs.length; i++) {
+        const ob = obs[i];
+        const dx = car.x - ob.x;
+        const dy = car.y - ob.y;
+        // Project into obstacle local coordinates (along track & across track)
+        const lx = dx * ob.tx + dy * ob.ty;
+        const ly = dx * ob.nx + dy * ob.ny;
+
+        if (ob.type === 'wire') {
+          if (ob.cooldown <= 0 && Math.abs(lx) < 18) {
+            const hitSide = ob.side < 0 ? (ly <= -4 && ly >= -hw) : (ly >= 4 && ly <= hw);
+            if (hitSide) {
+              ob.cooldown = 1.1;
+              car.vx *= 0.66;
+              car.vy *= 0.66;
+              car.speed *= 0.66;
+              this.motors.stability = Math.max(0.25, this.motors.stability - 0.22);
+              this.motors.setPotPosition(clamp(this.motors.potPos - ob.side * 0.36, -1, 1), false);
+              this.camShake = Math.max(this.camShake, 7.5);
+              this.setFlash('shock');
+              this.spawnSparkBurst(car.x, car.y, 12, '#72e6bc');
+              this.audio.electricZap();
+              this.showToast('Live wire shock!');
+            }
+          }
+        } else if (ob.type === 'barrier') {
+          const barHalf = tw * ob.widthRatio * 0.5;
+          if (ob.cooldown <= 0 && Math.abs(lx) < 22 && Math.abs(ly - ob.barrierOffset) < barHalf + 11) {
+            ob.cooldown = 0.65;
+            const pushSign = lx >= 0 ? 1 : -1;
+            car.x += ob.tx * pushSign * 18;
+            car.y += ob.ty * pushSign * 18;
+            car.vx *= -0.25;
+            car.vy *= -0.25;
+            car.speed *= 0.42;
+            this.motors.stability = Math.max(0.25, this.motors.stability - 0.18);
+            this.camShake = Math.max(this.camShake, 8);
+            this.spawnSparkBurst(car.x, car.y, 10, '#ffd27a');
+            this.audio.collisionBump(0.85);
+            this.showToast('Barrier impact!');
+          }
+        } else if (ob.type === 'tension') {
+          if (ob.cooldown <= 0 && Math.abs(lx) < 38 && Math.abs(ly) < hw) {
+            ob.cooldown = 4.2;
+            this.triggerTensionChallenge(ob);
+          }
+        } else if (ob.type === 'imbalance') {
+          const rad = Math.min(46, hw * 0.66) + 12;
+          if (ob.cooldown <= 0 && Math.hypot(lx, ly) < rad) {
+            ob.cooldown = 1.6;
+            const kick = ob.pullDir * ob.strength;
+            this.motors.setPotPosition(clamp(this.motors.potPos + kick, -1, 1), false);
+            this.motors.stability = Math.max(0.25, this.motors.stability - 0.15);
+            this.camShake = Math.max(this.camShake, 5);
+            this.setFlash('shock');
+            this.spawnSparkBurst(car.x, car.y, 9, '#f4c872');
+            this.audio.electricZap();
+            this.showToast('Voltage surge! Rebalance slider');
+          }
+        } else if (ob.type === 'narrow') {
+          const gapHalf = tw * ob.gapRatio * 0.5 - 10;
+          if (Math.abs(lx) < 42 && Math.abs(ly) > gapHalf) {
+            const sign = ly > 0 ? 1 : -1;
+            const corr = (Math.abs(ly) - gapHalf) * sign;
+            car.x -= ob.nx * corr;
+            car.y -= ob.ny * corr;
+            car.vx *= 0.82;
+            car.vy *= 0.82;
+            car.speed *= 0.82;
+            if (ob.cooldown <= 0) {
+              ob.cooldown = 0.4;
+              this.motors.stability = Math.max(0.25, this.motors.stability - 0.1);
+              this.camShake = Math.max(this.camShake, 4.5);
+              this.spawnSparkBurst(car.x, car.y, 6, '#ff9d66');
+              this.audio.collisionBump(0.45);
+            }
+          }
+        }
+      }
+    }
+
     finishRace() {
       this.audio.finishFanfare();
       this.pluckStrings(1.3);
@@ -2478,7 +3016,11 @@
 
     resetPlayerPosition() {
       this.motors.reset();
-      this.playerCar.resetToTrack(this.activeTrack, 0);
+      this.activeTrack.obstacleSystem.resetCooldowns();
+      this.tensionChallenge = null;
+      this.setFlash('none');
+      this.updateTensionUI();
+      this.playerCar.resetToTrack(this.activeTrack, 0, 42);
       this.skidMarks.length = 0;
       this.particles.length = 0;
       this.updateMotorConsoleUI();
@@ -3063,8 +3605,18 @@
     }
 
     update(dt) {
+      // Decay screen shock/resolve flash
+      if (this.flashTimer > 0) {
+        this.flashTimer -= dt;
+        if (this.flashTimer <= 0) this.setFlash('none');
+      }
+
+      // Animate moving workshop barriers & obstacle cooldowns
+      this.activeTrack.obstacleSystem.update(dt, this.elapsed);
+
       if (this.state === 'racing') {
         this.raceTimer += dt;
+        this.updateTensionChallenge(dt);
         const speedNorm = clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1);
         const keyMovedPot = this.motors.update(dt, this.input, speedNorm);
         if (keyMovedPot) {
@@ -3092,6 +3644,21 @@
         // Overload instability sparks on player car when running severely unbalanced
         if (this.settings.fxEnabled && this.motors.balanceState === 'overload' && Math.abs(this.playerCar.speed) > 120 && Math.random() < 0.25) {
           this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 1, '#ff8d6b');
+        }
+
+        // Phase 7: Check obstacle collisions & upcoming hazard warnings
+        this.checkObstacleCollisions();
+        const upcoming = this.activeTrack.obstacleSystem.findUpcomingWarning(this.playerCar);
+        if (this.dom.hudHazardAlert) {
+          if (upcoming && !this.tensionChallenge) {
+            const meta = HAZARD_META[upcoming.type];
+            this.dom.hudHazardAlert.classList.remove('is-hidden');
+            this.dom.hudHazardAlert.setAttribute('data-kind', upcoming.type);
+            this.dom.hudHazardIcon.textContent = meta.icon;
+            this.dom.hudHazardText.textContent = meta.label;
+          } else {
+            this.dom.hudHazardAlert.classList.add('is-hidden');
+          }
         }
 
         // Update live AI rival pace racers & elastic car-to-car collisions
@@ -3417,6 +3984,9 @@
 
       // 2. Track asphalt, fret curbs, guard rails & start/finish gantry
       this.activeTrack.renderWorld(ctx, this.elapsed, envState);
+
+      // 2b. Phase 7 track obstacles, moving barriers, live wires & tension zones
+      this.activeTrack.obstacleSystem.render(ctx, this.elapsed, this.settings.fxEnabled);
 
       // 3. Skid marks layer
       if (this.settings.fxEnabled && this.skidMarks.length) {

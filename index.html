@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 6 BUILD
+          CHASSIS G0554 &middot; PHASE 7 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v0.6.0 &middot; Phase 6 Physics</span>
+            <span class="version-tag">v0.7.0 &middot; Phase 7 Obstacles</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -241,6 +241,11 @@
             <span id="hud-progress-pct" class="hud-progress-pct mono">0%</span>
             <span id="hud-stability-pill" class="stability-pill mono" data-state="stable">STAB 100%</span>
           </div>
+          <!-- Phase 7: Upcoming Obstacle Warning Indicator -->
+          <div id="hud-hazard-alert" class="hazard-alert mono is-hidden" role="status" aria-live="polite" data-kind="wire">
+            <span id="hud-hazard-icon" aria-hidden="true">&#9888;</span>
+            <span id="hud-hazard-text">HAZARD AHEAD</span>
+          </div>
         </div>
 
         <div class="hud-actions">
@@ -248,6 +253,18 @@
           <button id="hud-btn-reset" type="button" class="hud-btn" title="Reset Car (R)">Reset</button>
           <button id="hud-btn-pause" type="button" class="hud-btn" title="Pause (Esc / P)">Pause</button>
           <button id="hud-btn-menu" type="button" class="hud-btn hud-btn-ghost" title="Back to Main Menu">Back</button>
+        </div>
+      </div>
+
+      <!-- Phase 7: Rapid Repositioning Dissonant String Tension Challenge -->
+      <div id="tension-challenge" class="tension-challenge is-hidden" role="alert" aria-live="assertive">
+        <div class="tension-header">
+          <span class="tension-kicker mono">&#9834; DISSONANT STRING TENSION</span>
+          <span id="tension-timer-text" class="tension-timer-text mono">3.0s</span>
+        </div>
+        <div id="tension-prompt" class="tension-prompt">SLIDE POTENTIOMETER TO <strong id="tension-target-label">70% R</strong></div>
+        <div class="tension-bar-track">
+          <div id="tension-bar-fill" class="tension-bar-fill" style="width: 100%"></div>
         </div>
       </div>
 
@@ -315,6 +332,7 @@
               </div>
               <div id="pot-split-left" class="pot-split-fill left-side" aria-hidden="true"></div>
               <div id="pot-split-right" class="pot-split-fill right-side" aria-hidden="true"></div>
+              <div id="pot-target-zone" class="pot-target-zone is-hidden" aria-hidden="true"></div>
               <input id="pot-slider"
                      type="range"
                      min="0"

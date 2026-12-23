@@ -1907,6 +1907,161 @@ kbd {
   color: #ff9c7d;
 }
 
+/* ==========================================================================
+   PHASE 7: HAZARD WARNINGS, TENSION CHALLENGE & TARGET FRET ZONE
+   ========================================================================== */
+
+.hazard-alert {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: rgba(28, 16, 12, 0.92);
+  border: 1px solid rgba(255, 166, 92, 0.72);
+  color: #ffd089;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 152, 74, 0.25);
+  animation: pulseDot 0.75s ease-in-out infinite;
+}
+
+.hazard-alert[data-kind="wire"],
+.hazard-alert[data-kind="imbalance"] {
+  border-color: rgba(114, 230, 188, 0.75);
+  color: #9bf5d4;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(79, 176, 141, 0.3);
+}
+
+.hazard-alert[data-kind="tension"] {
+  border-color: rgba(214, 134, 255, 0.78);
+  color: #ecc2ff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 16px rgba(196, 102, 255, 0.32);
+}
+
+.hazard-alert[data-kind="barrier"],
+.hazard-alert[data-kind="narrow"] {
+  border-color: rgba(255, 118, 82, 0.78);
+  color: #ffb099;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(232, 96, 62, 0.32);
+}
+
+.tension-challenge {
+  position: absolute;
+  bottom: 124px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  width: min(370px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, rgba(38, 18, 44, 0.94), rgba(18, 11, 22, 0.95));
+  border: 1.5px solid rgba(218, 138, 255, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), 0 0 28px rgba(196, 102, 255, 0.34);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+  z-index: 16;
+}
+
+.tension-challenge.is-locking {
+  border-color: rgba(114, 230, 188, 0.9);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), 0 0 28px rgba(79, 176, 141, 0.45);
+}
+
+.tension-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tension-kicker {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #e4b5ff;
+}
+
+.tension-timer-text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff0cf;
+}
+
+.tension-prompt {
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ivory);
+}
+
+.tension-prompt strong {
+  color: #8cf2cb;
+  font-family: var(--font-mono);
+}
+
+.tension-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.tension-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff7961, #d88bff, #72e6bc);
+  transition: width 60ms linear;
+}
+
+/* Highlighted target sweet-spot band right inside the potentiometer fretboard */
+.pot-target-zone {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 4px;
+  background: rgba(214, 134, 255, 0.34);
+  border: 1.5px solid #e4aaff;
+  box-shadow: 0 0 12px rgba(214, 134, 255, 0.65);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pot-target-zone.is-hit {
+  background: rgba(79, 176, 141, 0.45);
+  border-color: #8cf2cb;
+  box-shadow: 0 0 16px rgba(79, 176, 141, 0.85);
+}
+
+/* Brief screen flash tint for shock / harmonic resolve feedback */
+#game-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+#game-shell[data-flash="shock"]::after {
+  opacity: 1;
+  box-shadow: inset 0 0 90px rgba(255, 110, 74, 0.55);
+}
+
+#game-shell[data-flash="resolve"]::after {
+  opacity: 1;
+  box-shadow: inset 0 0 90px rgba(79, 176, 141, 0.5);
+}
+
 /* Analog Speedometer Dial */
 .hud-speedo {
   position: relative;
