@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="G0554 Luthier Potentiometer Emblem">
+  <defs>
+    <radialGradient id="brassRim" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#f5d287"/>
+      <stop offset="55%" stop-color="#c98e35"/>
+      <stop offset="100%" stop-color="#6e4816"/>
+    </radialGradient>
+    <radialGradient id="ebonyCore" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#3a2a1d"/>
+      <stop offset="65%" stop-color="#1d150f"/>
+      <stop offset="100%" stop-color="#0f0b08"/>
+    </radialGradient>
+    <linearGradient id="needleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0cf"/>
+      <stop offset="100%" stop-color="#e39d3b"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer Potentiometer Ring -->
+  <circle cx="64" cy="64" r="59" fill="url(#brassRim)" stroke="#241910" stroke-width="3"/>
+  <circle cx="64" cy="64" r="51" fill="#18120d" stroke="#8a6024" stroke-width="1.5"/>
+  <!-- Scale Ticks (0 to 10) -->
+  <g stroke="#d8a24a" stroke-width="2.2" stroke-linecap="round">
+    <line x1="64" y1="18" x2="64" y2="25"/>
+    <line x1="87" y1="24" x2="83.5" y2="30"/>
+    <line x1="104" y1="41" x2="98" y2="44.5"/>
+    <line x1="110" y1="64" x2="103" y2="64"/>
+    <line x1="104" y1="87" x2="98" y2="83.5"/>
+    <line x1="41" y1="24" x2="44.5" y2="30"/>
+    <line x1="24" y1="41" x2="30" y2="44.5"/>
+    <line x1="18" y1="64" x2="25" y2="64"/>
+    <line x1="24" y1="87" x2="30" y2="83.5"/>
+  </g>
+  <!-- Knurled Knob Core -->
+  <circle cx="64" cy="64" r="35" fill="url(#ebonyCore)" stroke="#b88232" stroke-width="2.5"/>
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#5c4124" stroke-width="1" stroke-dasharray="3 3"/>
+  <!-- Fret / Track Crosshair Accent -->
+  <path d="M 46 84 Q 64 94 82 84" fill="none" stroke="#4fb08d" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/>
+  <!-- Indicator Needle -->
+  <line x1="64" y1="64" x2="86" y2="41" stroke="url(#needleGrad)" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Center Cap -->
+  <circle cx="64" cy="64" r="7" fill="url(#brassRim)" stroke="#1a120b" stroke-width="1.5"/>
+</svg>
