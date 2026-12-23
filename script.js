@@ -52,7 +52,8 @@
     fxEnabled: true,
     showFps: false,
     trackId: 'rosewood',
-    completedLevels: []
+    completedLevels: [],
+    bestScores: {}
   });
 
   /**
@@ -233,6 +234,13 @@
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (!raw) return { ...DEFAULT_SETTINGS };
         const parsed = JSON.parse(raw);
+        const safeBestScores = {};
+        if (parsed.bestScores && typeof parsed.bestScores === 'object') {
+          TRACKS.forEach((t) => {
+            const val = Number(parsed.bestScores[t.id]);
+            if (Number.isFinite(val) && val > 0) safeBestScores[t.id] = Math.round(val);
+          });
+        }
         return {
           audioEnabled: typeof parsed.audioEnabled === 'boolean' ? parsed.audioEnabled : DEFAULT_SETTINGS.audioEnabled,
           volume: typeof parsed.volume === 'number' ? clamp(parsed.volume, 0, 100) : DEFAULT_SETTINGS.volume,
@@ -241,7 +249,8 @@
           trackId: TRACKS.some((t) => t.id === parsed.trackId) ? parsed.trackId : DEFAULT_SETTINGS.trackId,
           completedLevels: Array.isArray(parsed.completedLevels)
             ? parsed.completedLevels.filter((id) => TRACKS.some((t) => t.id === id))
-            : []
+            : [],
+          bestScores: safeBestScores
         };
       } catch (_err) {
         return { ...DEFAULT_SETTINGS };
@@ -2774,6 +2783,10 @@
         btnVictoryMenu: document.getElementById('btn-victory-menu'),
 
         trackCardsContainer: document.getElementById('track-cards-container'),
+        campaignProgressLabel: document.getElementById('campaign-progress-label'),
+        campaignTotalScore: document.getElementById('campaign-total-score'),
+        campaignProgressFill: document.getElementById('campaign-progress-fill'),
+        btnResetProgress: document.getElementById('btn-reset-progress'),
         settingAudioEnabled: document.getElementById('setting-audio-enabled'),
         settingVolume: document.getElementById('setting-volume'),
         settingVolumeValue: document.getElementById('setting-volume-value'),
@@ -2980,6 +2993,7 @@
       el.classList.add('is-active');
       this.activeModalId = id;
       if (id === 'modal-tracks') {
+        this.buildTrackCards();
         this.refreshTrackMiniMaps();
       }
     }
@@ -3509,13 +3523,21 @@
 
       if (!isTimeout) {
         if (!Array.isArray(this.settings.completedLevels)) this.settings.completedLevels = [];
+        if (!this.settings.bestScores || typeof this.settings.bestScores !== 'object') {
+          this.settings.bestScores = {};
+        }
         const hadL1 = this.settings.completedLevels.includes('rosewood');
         const hadL2 = this.settings.completedLevels.includes('spruce');
         if (!this.settings.completedLevels.includes(this.activeTrack.id)) {
           this.settings.completedLevels.push(this.activeTrack.id);
-          StorageService.save(this.settings);
-          this.buildTrackCards();
         }
+        const prevBest = Number(this.settings.bestScores[this.activeTrack.id] || 0);
+        if (this.comboSys.score > prevBest) {
+          this.settings.bestScores[this.activeTrack.id] = Math.round(this.comboSys.score);
+        }
+        StorageService.save(this.settings);
+        this.buildTrackCards();
+
         if (!hadL1 && this.activeTrack.id === 'rosewood') {
           this.showToast('Level 2 — Advanced Workshop UNLOCKED!');
         } else if (!hadL2 && this.activeTrack.id === 'spruce') {
@@ -3611,13 +3633,16 @@
       this.skidMarks.length = 0;
       this.particles.length = 0;
 
-      // Update selected card UI
+      // Update selected card UI & Play button label
       const cards = this.dom.trackCardsContainer.querySelectorAll('.track-card');
       cards.forEach((card) => {
         const active = card.getAttribute('data-track-id') === track.id;
         card.classList.toggle('is-selected', active);
         card.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
+      if (this.dom.btnPlaySelected) {
+        this.dom.btnPlaySelected.textContent = 'PLAY LEVEL ' + String(track.level).padStart(2, '0');
+      }
 
       if (!silent) {
         this.audio.click();
@@ -3633,8 +3658,21 @@
       const container = this.dom.trackCardsContainer;
       container.innerHTML = '';
 
+      const doneList = Array.isArray(this.settings.completedLevels) ? this.settings.completedLevels : [];
+      const bestMap = this.settings.bestScores && typeof this.settings.bestScores === 'object'
+        ? this.settings.bestScores
+        : {};
+
+      let clearedCount = 0;
+      let totalCampaignScore = 0;
+
       this.tracks.forEach((track) => {
         const unlocked = this.isTrackUnlocked(track.id);
+        const completed = doneList.includes(track.id);
+        const bestScore = Number(bestMap[track.id] || 0);
+        if (completed) clearedCount += 1;
+        totalCampaignScore += bestScore;
+
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'track-card' +
@@ -3652,17 +3690,18 @@
         badge.textContent = 'LEVEL ' + String(track.level).padStart(2, '0');
         badgeRow.appendChild(badge);
 
+        const statusPill = document.createElement('span');
         if (!unlocked) {
-          const lock = document.createElement('span');
-          lock.className = 'locked-pill';
-          lock.textContent = '\uD83D\uDD12 LOCKED';
-          badgeRow.appendChild(lock);
-        } else if (Array.isArray(this.settings.completedLevels) && this.settings.completedLevels.includes(track.id)) {
-          const done = document.createElement('span');
-          done.className = 'completed-pill';
-          done.textContent = 'COMPLETED \u2713';
-          badgeRow.appendChild(done);
+          statusPill.className = 'locked-pill';
+          statusPill.textContent = '\uD83D\uDD12 LOCKED';
+        } else if (completed) {
+          statusPill.className = 'completed-pill';
+          statusPill.textContent = 'COMPLETED \u2713';
+        } else {
+          statusPill.className = 'unlocked-pill';
+          statusPill.textContent = 'UNLOCKED';
         }
+        badgeRow.appendChild(statusPill);
 
         const mini = document.createElement('canvas');
         mini.className = 'track-minimap';
@@ -3672,24 +3711,68 @@
         title.className = 'track-card-title';
         title.textContent = track.name;
 
+        const diffClass = track.difficulty === 'EASY'
+          ? 'diff-easy'
+          : (track.difficulty === 'MEDIUM' ? 'diff-medium' : 'diff-hard');
         const meta = document.createElement('div');
         meta.className = 'track-card-meta';
-        meta.innerHTML = '<span>' + track.difficulty + '</span><span>' + track.laps + ' LAPS &middot; ' + track.lengthLabel + '</span>';
+        meta.innerHTML =
+          '<span class="' + diffClass + '">' + track.difficulty + '</span>' +
+          '<span>' + track.laps + ' LAPS &middot; ' + track.lengthLabel + '</span>';
 
         const desc = document.createElement('p');
         desc.className = 'track-card-desc';
         desc.textContent = track.theme.subtitle + ' — ' + track.description;
+
+        const statsBox = document.createElement('div');
+        statsBox.className = 'track-stats-box';
+        const statusText = !unlocked ? 'Locked' : (completed ? 'Completed' : 'Unlocked');
+        const statusClass = !unlocked ? 'is-locked' : (completed ? 'is-done' : '');
+        statsBox.innerHTML =
+          '<div class="track-stat-line"><span class="track-stat-key">BEST SCORE</span><span class="track-stat-val is-best">' +
+            (bestScore > 0 ? bestScore.toLocaleString() : '\u2014') +
+          '</span></div>' +
+          '<div class="track-stat-line"><span class="track-stat-key">STATUS</span><span class="track-stat-val ' + statusClass + '">' +
+            statusText +
+          '</span></div>';
 
         card.appendChild(badgeRow);
         card.appendChild(mini);
         card.appendChild(title);
         card.appendChild(meta);
         card.appendChild(desc);
+        card.appendChild(statsBox);
+
+        if (!unlocked) {
+          const req = document.createElement('div');
+          req.className = 'track-unlock-note';
+          req.textContent = track.id === 'spruce'
+            ? 'Clear Level 1 to unlock'
+            : 'Clear Level 2 to unlock';
+          card.appendChild(req);
+        }
 
         card.addEventListener('click', () => this.selectTrack(track.id));
         card.addEventListener('dblclick', () => this.startRace(track.id));
         container.appendChild(card);
       });
+
+      // Update campaign progress summary bar
+      if (this.dom.campaignProgressLabel) {
+        this.dom.campaignProgressLabel.textContent =
+          'WORKSHOPS CLEARED: ' + clearedCount + ' / ' + this.tracks.length;
+      }
+      if (this.dom.campaignTotalScore) {
+        this.dom.campaignTotalScore.textContent =
+          'TOTAL SCORE: ' + totalCampaignScore.toLocaleString();
+      }
+      if (this.dom.campaignProgressFill) {
+        this.dom.campaignProgressFill.style.width =
+          Math.round((clearedCount / this.tracks.length) * 100) + '%';
+      }
+      if (this.dom.btnPlaySelected) {
+        this.dom.btnPlaySelected.textContent = 'PLAY LEVEL ' + String(this.activeTrack.level).padStart(2, '0');
+      }
     }
 
     refreshTrackMiniMaps() {
@@ -3790,6 +3873,20 @@
         this.dom.btnPlaySelected.addEventListener('click', () => this.startRace(this.activeTrack.id));
       }
 
+      if (this.dom.btnResetProgress) {
+        this.dom.btnResetProgress.addEventListener('click', () => {
+          this.settings.completedLevels = [];
+          this.settings.bestScores = {};
+          this.settings.trackId = 'rosewood';
+          StorageService.save(this.settings);
+          this.selectTrack('rosewood', true);
+          this.buildTrackCards();
+          this.refreshTrackMiniMaps();
+          this.audio.click();
+          this.showToast('Progress reset — Only Level 1 unlocked');
+        });
+      }
+
       if (this.dom.btnMenuSound) {
         this.dom.btnMenuSound.addEventListener('click', () => this.toggleSound());
       }
@@ -3879,11 +3976,20 @@
       });
 
       this.dom.settingReset.addEventListener('click', () => {
-        this.settings = { ...DEFAULT_SETTINGS };
+        const keepCompleted = Array.isArray(this.settings.completedLevels) ? [...this.settings.completedLevels] : [];
+        const keepBest = this.settings.bestScores ? { ...this.settings.bestScores } : {};
+        this.settings = {
+          audioEnabled: DEFAULT_SETTINGS.audioEnabled,
+          volume: DEFAULT_SETTINGS.volume,
+          fxEnabled: DEFAULT_SETTINGS.fxEnabled,
+          showFps: DEFAULT_SETTINGS.showFps,
+          trackId: this.activeTrack.id,
+          completedLevels: keepCompleted,
+          bestScores: keepBest
+        };
         StorageService.save(this.settings);
-        this.selectTrack(this.settings.trackId);
         this.applySettingsToUI();
-        this.showToast('Defaults restored');
+        this.showToast('Audio & visual defaults restored');
       });
 
       // HUD & Pause buttons

@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 11 BUILD
+          CHASSIS G0554 &middot; PHASE 12 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v1.0.0 &middot; Phase 11 Complete</span>
+            <span class="version-tag">v1.1.0 &middot; Phase 12 Progression</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -510,12 +510,24 @@
           </div>
           <button type="button" class="close-btn" data-close-modal="modal-tracks" aria-label="Back to Menu">&times;</button>
         </div>
+        <div id="campaign-progress-bar" class="campaign-progress-bar" aria-live="polite">
+          <div class="campaign-progress-top mono">
+            <span id="campaign-progress-label">WORKSHOPS CLEARED: 0 / 3</span>
+            <span id="campaign-total-score">TOTAL SCORE: 0</span>
+          </div>
+          <div class="campaign-track">
+            <div id="campaign-progress-fill" class="campaign-fill" style="width: 0%"></div>
+          </div>
+        </div>
         <div id="track-cards-container" class="track-grid"></div>
         <div class="modal-footer">
-          <button id="btn-tracks-back" type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-tracks">&larr; BACK</button>
+          <div class="modal-footer-left">
+            <button id="btn-tracks-back" type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-tracks">&larr; BACK</button>
+            <button id="btn-reset-progress" type="button" class="text-link-btn">Reset Progress</button>
+          </div>
           <div class="modal-footer-right">
-            <span class="modal-note hud-hide-sm">Double-click a level to launch instantly.</span>
-            <button id="btn-play-selected" type="button" class="btn btn-primary btn-sm">PLAY LEVEL</button>
+            <span class="modal-note hud-hide-sm">Progress saves automatically.</span>
+            <button id="btn-play-selected" type="button" class="btn btn-primary btn-sm">PLAY LEVEL 01</button>
           </div>
         </div>
       </div>
