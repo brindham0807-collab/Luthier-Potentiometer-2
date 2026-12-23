@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 17 BUILD
+          CHASSIS G0554 &middot; PHASE 18 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -185,7 +185,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v1.6.0 &middot; Phase 17 Pause &amp; Restart</span>
+            <span class="version-tag">v1.7.0 &middot; Phase 18 Win/Lose &amp; Score</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -727,36 +727,41 @@
     </section>
 
     <!-- =====================================================================
-         RACE FINISH OVERLAY (PHASE 6)
+         WIN / GAME OVER SCREEN (PHASE 18)
          ===================================================================== -->
     <section id="modal-finish" class="screen-overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-finish-title">
-      <div class="modal-card compact-card">
+      <div id="finish-card" class="modal-card compact-card" data-outcome="win">
         <div class="modal-header">
           <div>
             <span id="finish-kicker" class="serial-kicker">CHECKERED FLAG</span>
-            <h2 id="modal-finish-title">RACE COMPLETE!</h2>
+            <h2 id="modal-finish-title">LEVEL 1 COMPLETED!</h2>
           </div>
+          <span id="finish-grade" class="grade-badge mono">A</span>
+        </div>
+        <div id="finish-status-banner" class="outcome-banner">
+          <span class="hud-label">COMPLETION STATUS</span>
+          <span id="finish-status" class="outcome-status-val mono">CLEARED &check;</span>
         </div>
         <div class="finish-stats-grid">
-          <div class="finish-stat">
-            <span class="hud-label">POSITION</span>
-            <span id="finish-pos" class="finish-stat-val">1ST</span>
-          </div>
           <div class="finish-stat">
             <span class="hud-label">FINAL SCORE</span>
             <span id="finish-score" class="finish-stat-val mono">0</span>
           </div>
           <div class="finish-stat">
-            <span class="hud-label">MAX COMBO</span>
-            <span id="finish-combo" class="finish-stat-val mono">0</span>
+            <span class="hud-label">TIME REMAINING</span>
+            <span id="finish-time-left" class="finish-stat-val mono">0.0s</span>
           </div>
           <div class="finish-stat">
-            <span class="hud-label">BEST LAP</span>
-            <span id="finish-best" class="finish-stat-val mono">--:--.--</span>
+            <span class="hud-label">HIGHEST COMBO</span>
+            <span id="finish-combo" class="finish-stat-val mono">0&times;</span>
+          </div>
+          <div class="finish-stat">
+            <span class="hud-label">POSITION</span>
+            <span id="finish-pos" class="finish-stat-val">1ST</span>
           </div>
           <div class="finish-stat finish-stat-wide">
-            <span class="hud-label">AVG BALANCE / TIME</span>
-            <span id="finish-balance-time" class="finish-stat-val mono">100% &middot; 00:00.00</span>
+            <span class="hud-label">RACING PERFORMANCE</span>
+            <span id="finish-performance" class="finish-stat-val mono">100% BAL &middot; 00:00.00</span>
           </div>
         </div>
         <div class="pause-actions">
@@ -764,10 +769,10 @@
             <span class="btn-label">NEXT LEVEL &rarr;</span>
           </button>
           <button id="btn-finish-replay" type="button" class="btn btn-secondary">
-            <span class="btn-label">RACE AGAIN</span>
+            <span class="btn-label">PLAY AGAIN</span>
           </button>
           <button id="btn-finish-menu" type="button" class="btn btn-ghost">
-            <span class="btn-label">&larr; BACK TO MENU</span>
+            <span class="btn-label">MAIN MENU</span>
           </button>
         </div>
       </div>
@@ -800,24 +805,24 @@
 
         <div class="finish-stats-grid victory-stats">
           <div class="finish-stat">
-            <span class="hud-label">POSITION</span>
-            <span id="victory-pos" class="finish-stat-val">1ST</span>
-          </div>
-          <div class="finish-stat">
             <span class="hud-label">FINAL SCORE</span>
             <span id="victory-score" class="finish-stat-val mono">0</span>
           </div>
           <div class="finish-stat">
-            <span class="hud-label">MAX COMBO</span>
+            <span class="hud-label">TIME REMAINING</span>
+            <span id="victory-time-left" class="finish-stat-val mono">0.0s</span>
+          </div>
+          <div class="finish-stat">
+            <span class="hud-label">HIGHEST COMBO</span>
             <span id="victory-combo" class="finish-stat-val mono">0&times;</span>
           </div>
           <div class="finish-stat">
-            <span class="hud-label">BEST LAP</span>
-            <span id="victory-best" class="finish-stat-val mono">--:--.--</span>
+            <span class="hud-label">POSITION</span>
+            <span id="victory-pos" class="finish-stat-val">1ST</span>
           </div>
           <div class="finish-stat finish-stat-wide">
-            <span class="hud-label">AVG BALANCE / TOTAL TIME</span>
-            <span id="victory-balance-time" class="finish-stat-val mono">100% &middot; 00:00.00</span>
+            <span class="hud-label">RACING PERFORMANCE &middot; STATUS</span>
+            <span id="victory-performance" class="finish-stat-val mono">GRADE S &middot; 100% BAL &middot; CLEARED &check;</span>
           </div>
         </div>
 

@@ -1700,6 +1700,64 @@ kbd {
   grid-column: span 2;
 }
 
+/* Phase 18: Win vs Game Over outcome styling & rating grade badge */
+#finish-card[data-outcome="win"] {
+  border-color: rgba(79, 176, 141, 0.72);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.66), 0 0 36px rgba(79, 176, 141, 0.24);
+}
+
+#finish-card[data-outcome="lose"] {
+  border-color: rgba(232, 96, 62, 0.78);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), 0 0 36px rgba(232, 96, 62, 0.28);
+}
+
+.grade-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  font-weight: 900;
+  background: rgba(79, 176, 141, 0.2);
+  border: 1.5px solid rgba(114, 230, 188, 0.72);
+  color: #8bf0ca;
+  flex-shrink: 0;
+}
+
+#finish-card[data-outcome="lose"] .grade-badge {
+  background: rgba(232, 96, 62, 0.2);
+  border-color: rgba(255, 128, 96, 0.78);
+  color: #ffad96;
+}
+
+.outcome-banner {
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(79, 176, 141, 0.14);
+  border: 1px solid rgba(79, 176, 141, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.outcome-status-val {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #8bf0ca;
+}
+
+#finish-card[data-outcome="lose"] .outcome-banner {
+  background: rgba(232, 96, 62, 0.16);
+  border-color: rgba(232, 96, 62, 0.52);
+}
+
+#finish-card[data-outcome="lose"] .outcome-status-val {
+  color: #ffad96;
+}
+
 /* ==========================================================================
    PHASE 8: PROMINENT COUNTDOWN TIMER & COMBO SYSTEM HUD
    ========================================================================== */

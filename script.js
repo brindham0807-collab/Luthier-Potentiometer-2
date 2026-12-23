@@ -659,6 +659,7 @@
       this.overloadTimer = 0;     // continuous seconds in overload
       this.popTimer = 0;
       this.breakTimer = 0;
+      this.breakdown = { balanced: 0, cleanPass: 0, tension: 0, lap: 0, tutorial: 0, timeBonus: 0, positionBonus: 0 };
     }
 
     reset() {
@@ -671,6 +672,16 @@
       this.overloadTimer = 0;
       this.popTimer = 0;
       this.breakTimer = 0;
+      this.breakdown = { balanced: 0, cleanPass: 0, tension: 0, lap: 0, tutorial: 0, timeBonus: 0, positionBonus: 0 };
+    }
+
+    addBreakdown(category, points) {
+      const val = Math.max(0, Math.round(points || 0));
+      if (!val) return 0;
+      if (this.breakdown[category] === undefined) this.breakdown[category] = 0;
+      this.breakdown[category] += val;
+      this.score = Object.values(this.breakdown).reduce((sum, n) => sum + n, 0);
+      return val;
     }
 
     computeMultiplier() {
@@ -681,12 +692,12 @@
       return 1;
     }
 
-    addCombo(steps, basePoints) {
+    addCombo(steps, basePoints, category) {
       this.combo += Math.max(1, steps || 1);
       if (this.combo > this.maxCombo) this.maxCombo = this.combo;
       this.multiplier = this.computeMultiplier();
       const gained = Math.round((basePoints || 100) * this.multiplier);
-      this.score += gained;
+      this.addBreakdown(category || 'balanced', gained);
       this.popTimer = 0.28;
       this.breakTimer = 0;
       return { gained, combo: this.combo, multiplier: this.multiplier };
@@ -2982,7 +2993,9 @@
       this.countdown = 60.0;
       this.lastTickSec = 10;
       this.bonusPopTimer = 0;
-      this.finishReason = 'completed'; // 'completed' | 'timeout'
+      this.criticalFailureTimer = 0;
+      this.criticalWarned = false;
+      this.finishReason = 'completed'; // 'completed' | 'timeout' | 'failure'
       this.lapStartTime = 0;
       this.bestLap = Infinity;
       this.lastBumpSound = 0;
@@ -3121,26 +3134,30 @@
         btnReturnMenu: document.getElementById('btn-return-menu'),
 
         // Phase 6 Race Finish Overlay
+        // Phase 18 Win / Game Over Screen
         modalFinish: document.getElementById('modal-finish'),
+        finishCard: document.getElementById('finish-card'),
         finishKicker: document.getElementById('finish-kicker'),
         finishTitle: document.getElementById('modal-finish-title'),
+        finishGrade: document.getElementById('finish-grade'),
+        finishStatus: document.getElementById('finish-status'),
         finishPos: document.getElementById('finish-pos'),
         finishScore: document.getElementById('finish-score'),
+        finishTimeLeft: document.getElementById('finish-time-left'),
         finishCombo: document.getElementById('finish-combo'),
-        finishBest: document.getElementById('finish-best'),
-        finishBalanceTime: document.getElementById('finish-balance-time'),
+        finishPerformance: document.getElementById('finish-performance'),
         btnFinishNext: document.getElementById('btn-finish-next'),
         btnFinishReplay: document.getElementById('btn-finish-replay'),
         btnFinishMenu: document.getElementById('btn-finish-menu'),
 
-        // Phase 11 Special Master Luthier Victory Screen
+        // Phase 11 & 18 Special Master Luthier Victory Screen
         modalVictory: document.getElementById('modal-victory'),
         victoryRank: document.getElementById('victory-rank'),
         victoryPos: document.getElementById('victory-pos'),
         victoryScore: document.getElementById('victory-score'),
+        victoryTimeLeft: document.getElementById('victory-time-left'),
         victoryCombo: document.getElementById('victory-combo'),
-        victoryBest: document.getElementById('victory-best'),
-        victoryBalanceTime: document.getElementById('victory-balance-time'),
+        victoryPerformance: document.getElementById('victory-performance'),
         btnVictoryReplay: document.getElementById('btn-victory-replay'),
         btnVictoryLevels: document.getElementById('btn-victory-levels'),
         btnVictoryMenu: document.getElementById('btn-victory-menu'),
@@ -3440,6 +3457,8 @@
       this.countdown = LEVEL_START_TIME[this.activeTrack.id] || 60.0;
       this.lastTickSec = 10;
       this.bonusPopTimer = 0;
+      this.criticalFailureTimer = 0;
+      this.criticalWarned = false;
       this.finishReason = 'completed';
       this.lapStartTime = 0;
       this.bestLap = Infinity;
@@ -3497,7 +3516,7 @@
         tut.hold = 0;
         this.audio.balanceSnap();
         this.pluckStrings(0.65);
-        this.comboSys.score += 50;
+        this.comboSys.addBreakdown('tutorial', 50);
         this.spawnFloatingText(this.playerCar.x, this.playerCar.y, 'TUTORIAL +50', '#8bf0ca');
         if (tut.step >= TUTORIAL_STEPS.length) {
           tut.doneTimer = 3.8;
@@ -3962,7 +3981,12 @@
 
     awardComboEvent(steps, basePoints, label, timeBonus, timeEventKey) {
       const scaledBase = Math.round((basePoints || 100) * (this.activeTrack.scoreFactor || 1.0));
-      const res = this.comboSys.addCombo(steps, scaledBase);
+      const cat = timeEventKey === 'clean_pass'
+        ? 'cleanPass'
+        : (timeEventKey === 'tension_resolve'
+          ? 'tension'
+          : (timeEventKey === 'lap_complete' ? 'lap' : 'balanced'));
+      const res = this.comboSys.addCombo(steps, scaledBase, cat);
       this.audio.comboUp(res.multiplier);
       const timeAdded = timeBonus > 0 && timeEventKey
         ? this.extendCountdown(timeBonus, timeEventKey)
@@ -4013,12 +4037,36 @@
       return 'MASTER CHALLENGER';
     }
 
+    computePerformanceGrade(avgBal, isLose) {
+      if (isLose) return 'F';
+      if (avgBal >= 82 && this.racePosition === 1 && this.countdown >= 8) return 'S';
+      if (avgBal >= 68 || this.racePosition <= 2) return 'A';
+      if (avgBal >= 50) return 'B';
+      return 'C';
+    }
+
     finishRace(reason) {
       this.finishReason = reason || 'completed';
       const isTimeout = this.finishReason === 'timeout';
-      const isGrandFinaleWin = !isTimeout && this.activeTrack.id === 'brass';
+      const isFailure = this.finishReason === 'failure';
+      const isLose = isTimeout || isFailure;
+      const isGrandFinaleWin = !isLose && this.activeTrack.id === 'brass';
 
-      if (isTimeout) {
+      // Award consistent finish bonuses on WIN (time remaining + race position)
+      if (!isLose) {
+        const sf = this.activeTrack.scoreFactor || 1.0;
+        const timePts = Math.round(Math.max(0, this.countdown) * 10 * sf);
+        const posPtsBase = this.racePosition === 1 ? 500 : (this.racePosition === 2 ? 250 : 100);
+        const posPts = Math.round(posPtsBase * sf);
+        this.comboSys.addBreakdown('timeBonus', timePts);
+        this.comboSys.addBreakdown('positionBonus', posPts);
+      }
+
+      const avgBal = this.motors.getAverageBalancePct();
+      const grade = this.computePerformanceGrade(avgBal, isLose);
+      const timeLeftText = Math.max(0, this.countdown).toFixed(1) + 's';
+
+      if (isLose) {
         this.audio.gameOverSound();
         this.setFlash('shock');
       } else if (isGrandFinaleWin) {
@@ -4031,7 +4079,7 @@
         this.pluckStrings(1.3);
       }
 
-      if (!isTimeout) {
+      if (!isLose) {
         if (!Array.isArray(this.settings.completedLevels)) this.settings.completedLevels = [];
         if (!this.settings.bestScores || typeof this.settings.bestScores !== 'object') {
           this.settings.bestScores = {};
@@ -4060,39 +4108,49 @@
         if (this.dom.victoryRank) this.dom.victoryRank.textContent = this.computeMasterRating();
         if (this.dom.victoryPos) this.dom.victoryPos.textContent = this.formatOrdinal(this.racePosition);
         if (this.dom.victoryScore) this.dom.victoryScore.textContent = this.comboSys.score.toLocaleString();
+        if (this.dom.victoryTimeLeft) this.dom.victoryTimeLeft.textContent = timeLeftText;
         if (this.dom.victoryCombo) this.dom.victoryCombo.textContent = this.comboSys.maxCombo + '\u00D7';
-        if (this.dom.victoryBest) this.dom.victoryBest.textContent = formatRaceTime(this.bestLap);
-        if (this.dom.victoryBalanceTime) {
-          this.dom.victoryBalanceTime.textContent =
-            this.motors.getAverageBalancePct() + '% \u00B7 ' + formatRaceTime(this.raceTimer);
+        if (this.dom.victoryPerformance) {
+          this.dom.victoryPerformance.textContent =
+            'GRADE ' + grade + ' \u00B7 ' + avgBal + '% BAL \u00B7 CLEARED \u2713';
         }
         this.setState('victory');
         return;
       }
 
+      if (this.dom.finishCard) {
+        this.dom.finishCard.setAttribute('data-outcome', isLose ? 'lose' : 'win');
+      }
+      if (this.dom.finishGrade) {
+        this.dom.finishGrade.textContent = grade;
+      }
+      if (this.dom.finishStatus) {
+        this.dom.finishStatus.textContent = isTimeout
+          ? 'FAILED \u2014 TIME UP'
+          : (isFailure ? 'FAILED \u2014 MOTOR FAILURE' : 'CLEARED \u2713');
+      }
       if (this.dom.finishKicker) {
         this.dom.finishKicker.textContent = isTimeout
           ? 'COUNTDOWN EXPIRED'
-          : (this.activeTrack.name.toUpperCase() + ' CLEARED');
+          : (isFailure ? 'CRITICAL OVERLOAD' : (this.activeTrack.name.toUpperCase() + ' CLEARED'));
       }
       if (this.dom.finishTitle) {
-        this.dom.finishTitle.textContent = isTimeout
-          ? 'TIME UP!'
+        this.dom.finishTitle.textContent = isLose
+          ? 'GAME OVER'
           : ('LEVEL ' + this.activeTrack.level + ' COMPLETED!');
       }
       if (this.dom.finishPos) this.dom.finishPos.textContent = this.formatOrdinal(this.racePosition);
       if (this.dom.finishScore) this.dom.finishScore.textContent = this.comboSys.score.toLocaleString();
+      if (this.dom.finishTimeLeft) this.dom.finishTimeLeft.textContent = timeLeftText;
       if (this.dom.finishCombo) this.dom.finishCombo.textContent = this.comboSys.maxCombo + '\u00D7';
-      if (this.dom.finishBest) this.dom.finishBest.textContent = formatRaceTime(this.bestLap);
-      if (this.dom.finishBalanceTime) {
-        this.dom.finishBalanceTime.textContent =
-          this.motors.getAverageBalancePct() + '% \u00B7 ' + formatRaceTime(this.raceTimer);
+      if (this.dom.finishPerformance) {
+        this.dom.finishPerformance.textContent = avgBal + '% BAL \u00B7 ' + formatRaceTime(this.raceTimer);
       }
       if (this.dom.btnFinishNext) {
+        this.dom.btnFinishNext.classList.toggle('is-hidden', isLose);
         const nextIdx = this.tracks.findIndex((t) => t.id === this.activeTrack.id) + 1;
-        this.dom.btnFinishNext.querySelector('.btn-label').textContent = isTimeout
-          ? 'TRY AGAIN \u21BA'
-          : (nextIdx < this.tracks.length ? 'PLAY LEVEL ' + (nextIdx + 1) + ' \u2192' : 'PLAY LEVEL 1 \u2192');
+        this.dom.btnFinishNext.querySelector('.btn-label').textContent =
+          nextIdx < this.tracks.length ? 'NEXT LEVEL \u2192' : 'PLAY LEVEL 1 \u2192';
       }
       this.setState('finished');
     }
@@ -4981,7 +5039,24 @@
           }
         }
 
-        // Countdown expired -> clean TIME UP finish state
+        // Phase 18: Critical motor failure lose condition (sustained extreme overload + depleted stability)
+        if (this.motors.balanceState === 'overload' && this.motors.stability <= 0.30 && Math.abs(this.playerCar.speed) > 60) {
+          this.criticalFailureTimer += dt;
+          if (!this.criticalWarned && this.criticalFailureTimer >= 2.0) {
+            this.criticalWarned = true;
+            this.showToast('CRITICAL MOTOR FAILURE IMMINENT! Balance to 50/50!');
+          }
+          if (this.criticalFailureTimer >= 4.5) {
+            this.updateHud();
+            this.finishRace('failure');
+            return;
+          }
+        } else {
+          this.criticalFailureTimer = Math.max(0, this.criticalFailureTimer - dt * 1.6);
+          if (this.criticalFailureTimer < 0.8) this.criticalWarned = false;
+        }
+
+        // Countdown expired -> clean Game Over state
         if (this.countdown <= 0) {
           this.updateHud();
           this.finishRace('timeout');
