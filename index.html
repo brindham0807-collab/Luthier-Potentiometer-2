@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="G0554: Luthier Potentiometer — A 2D HTML5 Canvas precision racing game with an analog luthier workshop aesthetic.">
+  <meta name="description" content="G0554: Luthier Potentiometer — A 2D HTML5 Canvas acoustic workshop &amp; electrical racing game.">
   <meta name="theme-color" content="#140f0b">
   <title>G0554: Luthier Potentiometer</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/emblem.svg">
@@ -14,7 +14,8 @@
     <!-- Full-Viewport 2D HTML5 Canvas -->
     <canvas id="game-canvas" aria-label="G0554: Luthier Potentiometer 2D Racing Canvas"></canvas>
 
-    <!-- Subtle Workshop Vignette & Scan Overlay -->
+    <!-- Subtle Workshop Vignette, Warm Lamp Glow & Scan Overlay -->
+    <div class="workshop-glow" aria-hidden="true"></div>
     <div class="surface-vignette" aria-hidden="true"></div>
 
     <!-- =====================================================================
@@ -24,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 1 BUILD
+          CHASSIS G0554 &middot; PHASE 2 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -43,9 +44,7 @@
               </radialGradient>
             </defs>
 
-            <!-- Outer Housing Ring -->
-            <circle cx="90" cy="90" r="82" fill="none" stroke="rgba(216,155,60,0.2)" stroke-width="2"/>
-            <!-- Background Track Arc (270 deg) -->
+            <circle cx="90" cy="90" r="82" fill="none" stroke="rgba(216,155,60,0.22)" stroke-width="2"/>
             <circle cx="90" cy="90" r="72"
                     fill="none"
                     stroke="rgba(240,226,200,0.12)"
@@ -53,7 +52,6 @@
                     stroke-linecap="round"
                     stroke-dasharray="339.29 452.39"
                     transform="rotate(135 90 90)"/>
-            <!-- Dynamic Progress Arc -->
             <circle id="loading-dial-arc"
                     cx="90" cy="90" r="72"
                     fill="none"
@@ -64,17 +62,14 @@
                     stroke-dashoffset="339.29"
                     transform="rotate(135 90 90)"/>
 
-            <!-- Knob Body -->
             <circle cx="90" cy="90" r="54" fill="url(#loaderCore)" stroke="#a8752d" stroke-width="2.5"/>
             <circle cx="90" cy="90" r="44" fill="none" stroke="rgba(216,155,60,0.28)" stroke-width="1" stroke-dasharray="3 4"/>
 
-            <!-- Rotating Needle -->
             <g id="loading-needle" transform="rotate(-135 90 90)">
               <line x1="90" y1="90" x2="90" y2="45" stroke="#f7e3bd" stroke-width="4" stroke-linecap="round"/>
               <circle cx="90" cy="48" r="2.8" fill="#4fb08d"/>
             </g>
 
-            <!-- Center Brass Cap -->
             <circle cx="90" cy="90" r="10" fill="url(#loaderBrass)" stroke="#1a120b" stroke-width="2"/>
           </svg>
           <div id="loading-percent" class="pot-loader-readout">0%</div>
@@ -85,9 +80,8 @@
           <span class="brand-main">LUTHIER POTENTIOMETER</span>
         </h1>
 
-        <p class="loading-subtitle">Precision 2D HTML5 Canvas Racing Engine</p>
+        <p class="loading-subtitle">Acoustic Workshop &amp; Electrical Racing Engine</p>
 
-        <!-- Linear Slide-Potentiometer Progress Bar -->
         <div class="fader-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progressbar">
           <div id="loading-bar-fill" class="fader-fill"></div>
         </div>
@@ -100,18 +94,23 @@
     </section>
 
     <!-- =====================================================================
-         MAIN MENU OVERLAY
+         MAIN MENU OVERLAY (PHASE 2)
          ===================================================================== -->
     <section id="main-menu" class="screen-overlay" aria-label="Main Menu">
       <div class="menu-layout">
-        <!-- Left Brand & Navigation Panel -->
+        <!-- Primary Brand & Navigation Console -->
         <header class="menu-panel">
-          <div class="brand-lockup">
-            <img src="assets/images/emblem.svg" alt="G0554 Emblem" class="brand-emblem" width="54" height="54">
+          <div class="panel-top-accent" aria-hidden="true"></div>
+
+          <!-- 1. Game Title & Glowing Logo -->
+          <div class="brand-lockup menu-stagger">
+            <div class="logo-halo">
+              <img src="assets/images/emblem.svg" alt="G0554 Luthier Potentiometer Logo" class="brand-emblem" width="60" height="60">
+            </div>
             <div class="brand-copy">
               <div class="serial-badge compact">
                 <span class="status-dot" aria-hidden="true"></span>
-                MODEL G0554 &middot; CANVAS 2D
+                MODEL G0554 &middot; VOLT-TONE
               </div>
               <h1 class="brand-title">
                 <span class="brand-main">LUTHIER</span>
@@ -120,43 +119,68 @@
             </div>
           </div>
 
-          <p class="menu-tagline">
-            Calibrate your line. Carve every fret-lined hairpin across handcrafted analog circuits.
-          </p>
-
-          <div class="selected-track-chip" aria-live="polite">
-            <span class="chip-label">ACTIVE CIRCUIT</span>
-            <span id="menu-track-name" class="chip-value">Rosewood Oval</span>
+          <!-- Subtle Animated Electrical Trace Divider -->
+          <div class="electric-divider menu-stagger" aria-hidden="true">
+            <span class="electric-trace"></span>
+            <span class="electric-node"></span>
           </div>
 
+          <p class="menu-tagline menu-stagger">
+            Handcrafted acoustic curves fused with high-voltage racing telemetry. Tune your line across every circuit.
+          </p>
+
+          <!-- Selected Circuit Chip -->
+          <div class="selected-track-chip menu-stagger" aria-live="polite">
+            <span class="chip-label">PREVIEW CIRCUIT</span>
+            <span id="menu-track-name" class="chip-value">LVL 1 &middot; Rosewood Oval</span>
+          </div>
+
+          <!-- Primary Menu Navigation -->
           <nav class="menu-nav" aria-label="Primary menu">
-            <button id="btn-play" type="button" class="btn btn-primary">
+            <!-- 2. Start Game (Launches Level 1) -->
+            <button id="btn-play" type="button" class="btn btn-primary menu-stagger">
               <span class="btn-icon" aria-hidden="true">&#9654;</span>
-              <span class="btn-label">PLAY RACE</span>
-              <span class="btn-hint">ENTER</span>
+              <span class="btn-label">START GAME</span>
+              <span class="btn-hint">LVL 1</span>
             </button>
 
-            <button id="btn-tracks" type="button" class="btn btn-secondary">
+            <!-- 3. Level Selection -->
+            <button id="btn-tracks" type="button" class="btn btn-secondary menu-stagger">
               <span class="btn-icon" aria-hidden="true">&#9678;</span>
-              <span class="btn-label">TRACK SELECT</span>
-              <span class="btn-hint">3</span>
+              <span class="btn-label">LEVEL SELECTION</span>
+              <span class="btn-hint">3 LVL</span>
             </button>
 
-            <button id="btn-settings" type="button" class="btn btn-secondary">
+            <!-- 4. How to Play -->
+            <button id="btn-controls" type="button" class="btn btn-secondary menu-stagger">
+              <span class="btn-icon" aria-hidden="true">?</span>
+              <span class="btn-label">HOW TO PLAY</span>
+            </button>
+
+            <!-- 5. Settings -->
+            <button id="btn-settings" type="button" class="btn btn-secondary menu-stagger">
               <span class="btn-icon" aria-hidden="true">&#9881;</span>
               <span class="btn-label">SETTINGS</span>
             </button>
 
-            <button id="btn-controls" type="button" class="btn btn-secondary">
-              <span class="btn-icon" aria-hidden="true">?</span>
-              <span class="btn-label">HOW TO PLAY</span>
-            </button>
+            <!-- 6 & 7. Compact Bottom Row: Sound ON/OFF + Exit -->
+            <div class="menu-utility-row menu-stagger">
+              <button id="btn-menu-sound" type="button" class="btn btn-utility btn-sound" aria-pressed="true">
+                <span class="sound-led" aria-hidden="true"></span>
+                <span id="menu-sound-label" class="btn-label">SOUND: ON</span>
+              </button>
+
+              <button id="btn-exit" type="button" class="btn btn-utility btn-exit-trigger">
+                <span class="btn-icon-sm" aria-hidden="true">&#x23FB;</span>
+                <span class="btn-label">EXIT</span>
+              </button>
+            </div>
           </nav>
 
-          <div class="menu-panel-footer">
-            <span class="version-tag">v0.1.0 &middot; Phase 1 Setup</span>
+          <div class="menu-panel-footer menu-stagger">
+            <span class="version-tag">v0.2.0 &middot; Phase 2 Menu</span>
             <div class="quick-actions">
-              <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Audio" aria-label="Toggle Audio" aria-pressed="true">
+              <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
               </button>
               <button id="btn-footer-fullscreen" type="button" class="icon-btn" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
@@ -166,28 +190,27 @@
           </div>
         </header>
 
-        <!-- Right-Side Minimal Live Telemetry Badge -->
+        <!-- Right-Side Live Workshop Telemetry Badge -->
         <aside class="menu-showcase-badge" aria-hidden="true">
           <div id="menu-fps-pill" class="telemetry-pill is-hidden">60 FPS</div>
           <div class="showcase-card">
-            <span class="showcase-kicker">LIVE CANVAS PREVIEW</span>
+            <span class="showcase-kicker">&#9889; LIVE CIRCUIT FEED</span>
             <span class="showcase-title">Autonomous Pace Lap</span>
-            <span class="showcase-meta">Zero frameworks &middot; Pure HTML5 Canvas</span>
+            <span class="showcase-meta">Acoustic Workshop &middot; Pure HTML5 Canvas</span>
           </div>
         </aside>
       </div>
     </section>
 
     <!-- =====================================================================
-         IN-GAME HUD (ACTIVE DURING PLAY RACE)
+         IN-GAME HUD (ACTIVE DURING RACE)
          ===================================================================== -->
     <div id="game-hud" class="hud-layer" aria-label="Race telemetry HUD">
-      <!-- Top Bar -->
       <div class="hud-top">
         <div class="hud-cluster">
           <div class="hud-stat-box">
-            <span class="hud-label">CIRCUIT</span>
-            <span id="hud-track-label" class="hud-value hud-track-text">Rosewood Oval</span>
+            <span class="hud-label">LEVEL</span>
+            <span id="hud-track-label" class="hud-value hud-track-text">LVL 1 &middot; Rosewood Oval</span>
           </div>
           <div class="hud-stat-box">
             <span class="hud-label">LAP</span>
@@ -207,11 +230,10 @@
           <span id="hud-fps" class="telemetry-pill is-hidden">60 FPS</span>
           <button id="hud-btn-reset" type="button" class="hud-btn" title="Reset Car (R)">Reset</button>
           <button id="hud-btn-pause" type="button" class="hud-btn" title="Pause (Esc / P)">Pause</button>
-          <button id="hud-btn-menu" type="button" class="hud-btn hud-btn-ghost" title="Return to Menu">Menu</button>
+          <button id="hud-btn-menu" type="button" class="hud-btn hud-btn-ghost" title="Back to Main Menu">Back</button>
         </div>
       </div>
 
-      <!-- Bottom Bar -->
       <div class="hud-bottom">
         <div class="hud-controls-hint hud-hide-sm">
           <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows Drive</span>
@@ -220,7 +242,6 @@
           <span><kbd>Esc</kbd> Pause</span>
         </div>
 
-        <!-- Analog Potentiometer Speedometer -->
         <div class="hud-speedo" aria-label="Speedometer">
           <svg viewBox="0 0 120 120" class="hud-speedo-svg" aria-hidden="true">
             <circle cx="60" cy="60" r="50"
@@ -255,7 +276,6 @@
         </div>
       </div>
 
-      <!-- Mobile / Touch Controls -->
       <div id="touch-controls" class="touch-controls" aria-label="Touch driving controls">
         <div class="touch-group">
           <button id="touch-left" type="button" class="touch-btn" aria-label="Steer left">&#9664;</button>
@@ -285,34 +305,37 @@
             <span class="btn-label">RESUME RACE</span>
           </button>
           <button id="btn-restart-race" type="button" class="btn btn-secondary">
-            <span class="btn-label">RESTART LAP</span>
+            <span class="btn-label">RESTART LEVEL</span>
           </button>
           <button id="btn-pause-settings" type="button" class="btn btn-secondary">
             <span class="btn-label">SETTINGS</span>
           </button>
           <button id="btn-return-menu" type="button" class="btn btn-ghost">
-            <span class="btn-label">MAIN MENU</span>
+            <span class="btn-label">&larr; BACK TO MENU</span>
           </button>
         </div>
       </div>
     </section>
 
     <!-- =====================================================================
-         TRACK SELECT MODAL
+         LEVEL SELECTION MODAL
          ===================================================================== -->
     <section id="modal-tracks" class="screen-overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-tracks-title">
       <div class="modal-card wide-card">
         <div class="modal-header">
           <div>
             <span class="serial-kicker">CIRCUIT BLUEPRINTS</span>
-            <h2 id="modal-tracks-title">SELECT TRACK</h2>
+            <h2 id="modal-tracks-title">LEVEL SELECTION</h2>
           </div>
-          <button type="button" class="close-btn" data-close-modal="modal-tracks" aria-label="Close Track Select">&times;</button>
+          <button type="button" class="close-btn" data-close-modal="modal-tracks" aria-label="Back to Menu">&times;</button>
         </div>
         <div id="track-cards-container" class="track-grid"></div>
         <div class="modal-footer">
-          <span class="modal-note">Selecting a circuit updates the live canvas preview immediately.</span>
-          <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-tracks">DONE</button>
+          <button id="btn-tracks-back" type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-tracks">&larr; BACK</button>
+          <div class="modal-footer-right">
+            <span class="modal-note hud-hide-sm">Double-click a level to launch instantly.</span>
+            <button id="btn-play-selected" type="button" class="btn btn-primary btn-sm">PLAY LEVEL</button>
+          </div>
         </div>
       </div>
     </section>
@@ -327,13 +350,13 @@
             <span class="serial-kicker">POTENTIOMETER CALIBRATION</span>
             <h2 id="modal-settings-title">SETTINGS</h2>
           </div>
-          <button type="button" class="close-btn" data-close-modal="modal-settings" aria-label="Close Settings">&times;</button>
+          <button type="button" class="close-btn" data-close-modal="modal-settings" aria-label="Back">&times;</button>
         </div>
 
         <div class="settings-list">
           <label class="setting-row">
             <div class="setting-info">
-              <span class="setting-name">Synthesized Audio</span>
+              <span class="setting-name">Sound Output</span>
               <span class="setting-desc">Enable tactile potentiometer clicks and race chimes</span>
             </div>
             <input id="setting-audio-enabled" type="checkbox" class="toggle-input" checked>
@@ -352,8 +375,8 @@
 
           <label class="setting-row">
             <div class="setting-info">
-              <span class="setting-name">Visual FX &amp; Tire Marks</span>
-              <span class="setting-desc">Skid traces, exhaust sparks, and ambient glow</span>
+              <span class="setting-name">Visual FX &amp; Electric Trails</span>
+              <span class="setting-desc">Skid traces, voltage sparks, glow, and floating dust</span>
             </div>
             <input id="setting-fx" type="checkbox" class="toggle-input" checked>
           </label>
@@ -369,7 +392,10 @@
 
         <div class="modal-footer">
           <button id="setting-reset" type="button" class="text-link-btn">Reset Defaults</button>
-          <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-settings">SAVE &amp; CLOSE</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-settings">&larr; BACK</button>
+            <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-settings">SAVE</button>
+          </div>
         </div>
       </div>
     </section>
@@ -384,11 +410,11 @@
             <span class="serial-kicker">WORKSHOP MANUAL</span>
             <h2 id="modal-controls-title">HOW TO PLAY</h2>
           </div>
-          <button type="button" class="close-btn" data-close-modal="modal-controls" aria-label="Close How to Play">&times;</button>
+          <button type="button" class="close-btn" data-close-modal="modal-controls" aria-label="Back to Menu">&times;</button>
         </div>
 
         <p class="manual-intro">
-          <strong>G0554: Luthier Potentiometer</strong> blends handcrafted wood-and-brass instrument design with crisp 2D top-down racing. Keep smooth throttle sweeps around each bend to maintain maximum momentum.
+          <strong>G0554: Luthier Potentiometer</strong> pairs handcrafted wood-and-brass instrument design with high-voltage top-down racing. Feather your throttle and drift cleanly through each corner to set faster lap times.
         </p>
 
         <div class="controls-grid">
@@ -414,18 +440,58 @@
           </div>
           <div class="control-item">
             <div class="keycap-group"><kbd>Esc</kbd><kbd>P</kbd></div>
-            <span>Pause / Resume</span>
+            <span>Pause / Back</span>
           </div>
         </div>
 
         <div class="modal-note-box">
-          <strong>Phase 1 Setup Scope:</strong> Complete project structure, responsive HTML5 Canvas renderer, animated potentiometer loading screen, main menu, circuit preview engine, settings persistence, and a playable prototype loop.
+          <strong>Tip:</strong> Click <strong>START GAME</strong> to jump straight into <strong>Level 1 (Rosewood Oval)</strong>, or open <strong>LEVEL SELECTION</strong> to preview and launch any of the 3 circuits.
         </div>
 
         <div class="modal-footer">
           <span class="modal-note">Touch controls appear automatically on mobile screens.</span>
-          <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-controls">GOT IT</button>
+          <button type="button" class="btn btn-primary btn-sm" data-close-modal="modal-controls">&larr; BACK</button>
         </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         EXIT CONFIRMATION MODAL
+         ===================================================================== -->
+    <section id="modal-exit" class="screen-overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-exit-title">
+      <div class="modal-card compact-card">
+        <div class="modal-header">
+          <div>
+            <span class="serial-kicker">POWER DOWN</span>
+            <h2 id="modal-exit-title">EXIT WORKSHOP?</h2>
+          </div>
+          <button type="button" class="close-btn" data-close-modal="modal-exit" aria-label="Cancel Exit">&times;</button>
+        </div>
+        <p class="manual-intro">
+          Your settings are saved automatically. Power down the G0554 console now?
+        </p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-exit">&larr; BACK</button>
+          <button id="btn-exit-confirm" type="button" class="btn btn-danger btn-sm">CONFIRM EXIT</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         STANDBY / POWERED-DOWN SCREEN (GRACEFUL BROWSER EXIT STATE)
+         ===================================================================== -->
+    <section id="standby-screen" class="screen-overlay" aria-label="Session powered down">
+      <div class="loading-card standby-card">
+        <div class="serial-badge standby-badge">
+          <span class="standby-dot" aria-hidden="true"></span>
+          G0554 &middot; STANDBY MODE
+        </div>
+        <h2 class="brand-main standby-title">Workshop Powered Down</h2>
+        <p class="loading-subtitle">Thanks for visiting <strong>G0554: Luthier Potentiometer</strong>. You may close this browser tab or power the console back on below.</p>
+        <button id="btn-power-on" type="button" class="btn btn-primary btn-sm">
+          <span class="btn-icon" aria-hidden="true">&#x23FB;</span>
+          <span class="btn-label">POWER ON &amp; RETURN TO MENU</span>
+        </button>
       </div>
     </section>
 

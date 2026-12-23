@@ -29,12 +29,14 @@
   const TRACKS = [
     {
       id: 'rosewood',
+      level: 1,
       name: 'Rosewood Oval',
       difficulty: 'EASY',
       lengthLabel: '1.8 KM',
       trackWidth: 164,
       description: 'Sweeping varnished bends ideal for dialing in smooth throttle curves.',
       accent: '#d89b3c',
+      voltageColor: '#f4c872',
       surface: '#2a221c',
       controlPoints: [
         [-420, -250], [0, -290], [430, -240],
@@ -44,12 +46,14 @@
     },
     {
       id: 'spruce',
+      level: 2,
       name: 'Spruce Switchback',
       difficulty: 'MEDIUM',
       lengthLabel: '2.4 KM',
       trackWidth: 148,
       description: 'Rhythmic S-curves inspired by acoustic bracing and crisp fret spacing.',
       accent: '#4fb08d',
+      voltageColor: '#72e6bc',
       surface: '#25211d',
       controlPoints: [
         [-520, -260], [-140, -320], [180, -140],
@@ -60,12 +64,14 @@
     },
     {
       id: 'brass',
+      level: 3,
       name: 'Brass Meridian',
       difficulty: 'HARD',
       lengthLabel: '2.9 KM',
       trackWidth: 138,
       description: 'Tight hairpin chicanes linked by long flat-out copper straights.',
       accent: '#c86d3b',
+      voltageColor: '#ff9d66',
       surface: '#221c18',
       controlPoints: [
         [-580, -260], [-180, -360], [280, -340],
@@ -207,12 +213,14 @@
   class Track {
     constructor(blueprint) {
       this.id = blueprint.id;
+      this.level = blueprint.level || 1;
       this.name = blueprint.name;
       this.difficulty = blueprint.difficulty;
       this.lengthLabel = blueprint.lengthLabel;
       this.trackWidth = blueprint.trackWidth;
       this.description = blueprint.description;
       this.accent = blueprint.accent;
+      this.voltageColor = blueprint.voltageColor || blueprint.accent;
       this.surface = blueprint.surface;
       this.samples = this.buildSpline(blueprint.controlPoints, 28);
       this.totalLength = 0;
@@ -548,6 +556,17 @@
       this.laneOffset = options.laneOffset || 0;
       this.cruiseSpeed = options.cruiseSpeed || 240;
       this.lastProgress = 0;
+      this.trail = [];
+    }
+
+    pushTrailPoint() {
+      const cos = Math.cos(this.angle);
+      const sin = Math.sin(this.angle);
+      this.trail.push({
+        x: this.x - cos * (this.length * 0.48),
+        y: this.y - sin * (this.length * 0.48)
+      });
+      if (this.trail.length > 18) this.trail.shift();
     }
 
     resetToTrack(track, laneOffset) {
@@ -559,6 +578,7 @@
       this.steer = 0;
       this.drifting = false;
       this.lastProgress = 0.96;
+      this.trail.length = 0;
     }
 
     updatePlayer(dt, input, track) {
@@ -729,7 +749,7 @@
       this.tracks = TRACKS.map((bp) => new Track(bp));
       this.activeTrack = this.getTrackById(this.settings.trackId);
 
-      // Game states: 'loading' | 'menu' | 'racing' | 'paused'
+      // Game states: 'loading' | 'menu' | 'racing' | 'paused' | 'standby'
       this.state = 'loading';
       this.activeModalId = null;
 
@@ -758,9 +778,11 @@
       this.bestLap = Infinity;
       this.toastTimer = 0;
 
-      // FX Pools
+      // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks)
       this.skidMarks = [];
       this.particles = [];
+      this.stringEnergy = 0;
+      this.ambientMotes = this.createAmbientMotes(26);
 
       // Entities
       this.demoCars = [
@@ -807,6 +829,13 @@
         btnTracks: document.getElementById('btn-tracks'),
         btnSettings: document.getElementById('btn-settings'),
         btnControls: document.getElementById('btn-controls'),
+        btnMenuSound: document.getElementById('btn-menu-sound'),
+        menuSoundLabel: document.getElementById('menu-sound-label'),
+        btnExit: document.getElementById('btn-exit'),
+        btnExitConfirm: document.getElementById('btn-exit-confirm'),
+        btnPlaySelected: document.getElementById('btn-play-selected'),
+        standbyScreen: document.getElementById('standby-screen'),
+        btnPowerOn: document.getElementById('btn-power-on'),
         btnFooterAudio: document.getElementById('btn-footer-audio'),
         audioIconGlyph: document.getElementById('audio-icon-glyph'),
         btnFooterFullscreen: document.getElementById('btn-footer-fullscreen'),
@@ -860,7 +889,42 @@
         car.x = s.x + s.nx * car.laneOffset;
         car.y = s.y + s.ny * car.laneOffset;
         car.angle = s.angle;
+        car.trail.length = 0;
       });
+    }
+
+    createAmbientMotes(count) {
+      const motes = [];
+      for (let i = 0; i < count; i++) {
+        motes.push({
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.3) * 0.014,
+          vy: -0.008 - Math.random() * 0.018,
+          size: 1.2 + Math.random() * 2.2,
+          alpha: 0.18 + Math.random() * 0.42,
+          phase: Math.random() * Math.PI * 2,
+          tint: i % 4 === 0 ? '#72e6bc' : '#f4c872'
+        });
+      }
+      return motes;
+    }
+
+    pluckStrings(amount) {
+      this.stringEnergy = clamp(this.stringEnergy + (amount || 0.7), 0, 1.35);
+    }
+
+    formatTrackLabel(track) {
+      return 'LVL ' + track.level + ' \u00B7 ' + track.name;
+    }
+
+    toggleSound() {
+      this.settings.audioEnabled = !this.settings.audioEnabled;
+      StorageService.save(this.settings);
+      this.applySettingsToUI();
+      this.pluckStrings(0.55);
+      if (this.settings.audioEnabled) this.audio.click();
+      this.showToast(this.settings.audioEnabled ? 'Sound ON' : 'Sound OFF');
     }
 
     /* ----------------------------------------------------------------------
@@ -944,6 +1008,9 @@
       this.dom.mainMenu.classList.toggle('is-active', newState === 'menu');
       this.dom.gameHud.classList.toggle('is-active', newState === 'racing' || newState === 'paused');
       this.dom.pauseMenu.classList.toggle('is-active', newState === 'paused');
+      if (this.dom.standbyScreen) {
+        this.dom.standbyScreen.classList.toggle('is-active', newState === 'standby');
+      }
 
       if (newState !== 'racing') {
         this.clearInputs();
@@ -968,9 +1035,13 @@
       this.activeModalId = null;
     }
 
-    startRace() {
+    startRace(explicitTrackId) {
+      if (explicitTrackId) {
+        this.selectTrack(explicitTrackId, true);
+      }
       this.closeModal();
       this.audio.confirm();
+      this.pluckStrings(1.1);
       this.skidMarks.length = 0;
       this.particles.length = 0;
       this.playerCar.resetToTrack(this.activeTrack, 0);
@@ -982,7 +1053,7 @@
       this.camY = this.playerCar.y;
       this.updateHud();
       this.setState('racing');
-      this.showToast('Circuit ready: ' + this.activeTrack.name);
+      this.showToast('Level ' + this.activeTrack.level + ' — ' + this.activeTrack.name);
     }
 
     resetPlayerPosition() {
@@ -993,13 +1064,14 @@
       this.showToast('Car reset to start line');
     }
 
-    selectTrack(trackId) {
+    selectTrack(trackId, silent) {
       const track = this.getTrackById(trackId);
       this.activeTrack = track;
       this.settings.trackId = track.id;
       StorageService.save(this.settings);
-      this.dom.menuTrackName.textContent = track.name;
-      this.dom.hudTrackLabel.textContent = track.name;
+      const label = this.formatTrackLabel(track);
+      this.dom.menuTrackName.textContent = label;
+      this.dom.hudTrackLabel.textContent = label;
 
       // Reset preview vehicles on new track
       this.placeDemoCarsOnTrack(track);
@@ -1015,8 +1087,11 @@
         card.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
 
-      this.audio.click();
-      this.showToast('Circuit set to ' + track.name);
+      if (!silent) {
+        this.audio.click();
+        this.pluckStrings(0.75);
+        this.showToast('Selected ' + label);
+      }
     }
 
     /* ----------------------------------------------------------------------
@@ -1032,6 +1107,10 @@
         card.className = 'track-card' + (track.id === this.activeTrack.id ? ' is-selected' : '');
         card.setAttribute('data-track-id', track.id);
         card.setAttribute('aria-pressed', track.id === this.activeTrack.id ? 'true' : 'false');
+
+        const badge = document.createElement('span');
+        badge.className = 'level-badge';
+        badge.textContent = 'LEVEL ' + String(track.level).padStart(2, '0');
 
         const mini = document.createElement('canvas');
         mini.className = 'track-minimap';
@@ -1049,12 +1128,14 @@
         desc.className = 'track-card-desc';
         desc.textContent = track.description;
 
+        card.appendChild(badge);
         card.appendChild(mini);
         card.appendChild(title);
         card.appendChild(meta);
         card.appendChild(desc);
 
         card.addEventListener('click', () => this.selectTrack(track.id));
+        card.addEventListener('dblclick', () => this.startRace(track.id));
         container.appendChild(card);
       });
     }
@@ -1076,11 +1157,19 @@
       this.dom.settingFx.checked = this.settings.fxEnabled;
       this.dom.settingFps.checked = this.settings.showFps;
 
-      this.dom.menuTrackName.textContent = this.activeTrack.name;
-      this.dom.hudTrackLabel.textContent = this.activeTrack.name;
+      const label = this.formatTrackLabel(this.activeTrack);
+      this.dom.menuTrackName.textContent = label;
+      this.dom.hudTrackLabel.textContent = label;
 
       this.dom.btnFooterAudio.setAttribute('aria-pressed', this.settings.audioEnabled ? 'true' : 'false');
       this.dom.audioIconGlyph.textContent = this.settings.audioEnabled ? '\uD83D\uDD0A' : '\uD83D\uDD07';
+
+      if (this.dom.btnMenuSound) {
+        this.dom.btnMenuSound.setAttribute('aria-pressed', this.settings.audioEnabled ? 'true' : 'false');
+      }
+      if (this.dom.menuSoundLabel) {
+        this.dom.menuSoundLabel.textContent = this.settings.audioEnabled ? 'SOUND: ON' : 'SOUND: OFF';
+      }
 
       this.dom.menuFpsPill.classList.toggle('is-hidden', !this.settings.showFps);
       this.dom.hudFps.classList.toggle('is-hidden', !this.settings.showFps);
@@ -1117,32 +1206,66 @@
       // Loading skip
       this.dom.loadingSkipBtn.addEventListener('click', () => this.finishLoading());
 
-      // Main menu buttons
-      this.dom.btnPlay.addEventListener('click', () => this.startRace());
+      // Main menu buttons (Start Game opens Level 1 directly)
+      this.dom.btnPlay.addEventListener('click', () => this.startRace('rosewood'));
       this.dom.btnTracks.addEventListener('click', () => {
         this.audio.click();
+        this.pluckStrings(0.5);
         this.openModal('modal-tracks');
       });
       this.dom.btnSettings.addEventListener('click', () => {
         this.audio.click();
+        this.pluckStrings(0.5);
         this.openModal('modal-settings');
       });
       this.dom.btnControls.addEventListener('click', () => {
         this.audio.click();
+        this.pluckStrings(0.5);
         this.openModal('modal-controls');
       });
 
-      this.dom.btnFooterAudio.addEventListener('click', () => {
-        this.settings.audioEnabled = !this.settings.audioEnabled;
-        StorageService.save(this.settings);
-        this.applySettingsToUI();
-        if (this.settings.audioEnabled) this.audio.click();
-        this.showToast(this.settings.audioEnabled ? 'Audio enabled' : 'Audio muted');
-      });
+      if (this.dom.btnPlaySelected) {
+        this.dom.btnPlaySelected.addEventListener('click', () => this.startRace(this.activeTrack.id));
+      }
+
+      if (this.dom.btnMenuSound) {
+        this.dom.btnMenuSound.addEventListener('click', () => this.toggleSound());
+      }
+
+      if (this.dom.btnExit) {
+        this.dom.btnExit.addEventListener('click', () => {
+          this.audio.click();
+          this.openModal('modal-exit');
+        });
+      }
+
+      if (this.dom.btnExitConfirm) {
+        this.dom.btnExitConfirm.addEventListener('click', () => {
+          this.closeModal();
+          this.audio.click();
+          this.setState('standby');
+        });
+      }
+
+      if (this.dom.btnPowerOn) {
+        this.dom.btnPowerOn.addEventListener('click', () => {
+          this.audio.confirm();
+          this.pluckStrings(1.0);
+          this.setState('menu');
+          this.showToast('Console G0554 online');
+        });
+      }
+
+      this.dom.btnFooterAudio.addEventListener('click', () => this.toggleSound());
 
       this.dom.btnFooterFullscreen.addEventListener('click', () => {
         this.audio.click();
         this.toggleFullscreen();
+      });
+
+      // Subtle acoustic string shimmer on menu button hover
+      document.querySelectorAll('#main-menu .btn').forEach((btn) => {
+        btn.addEventListener('pointerenter', () => this.pluckStrings(0.28));
       });
 
       // Modal close buttons & backdrop clicks
@@ -1306,7 +1429,7 @@
 
       if (this.state === 'menu' && !this.activeModalId && code === 'Enter') {
         e.preventDefault();
-        this.startRace();
+        this.startRace('rosewood');
         return;
       }
 
@@ -1400,7 +1523,10 @@
         }
         this.playerCar.lastProgress = nearest.progress;
 
-        // Skid marks & amber exhaust sparks when FX enabled
+        // Skid marks, electrical racing trail & sparks when FX enabled
+        if (this.settings.fxEnabled && Math.abs(this.playerCar.speed) > 40) {
+          this.playerCar.pushTrailPoint();
+        }
         if (this.settings.fxEnabled && (this.playerCar.drifting || Math.abs(this.playerCar.steer) > 0.82 && this.playerCar.speed > 260)) {
           this.spawnSkid(this.playerCar);
         }
@@ -1422,8 +1548,11 @@
         // Live autonomous preview racers on menu & loading backdrop
         for (let i = 0; i < this.demoCars.length; i++) {
           this.demoCars[i].updateAutopilot(dt, this.activeTrack);
-          if (this.settings.fxEnabled && Math.random() < 0.2) {
-            this.spawnExhaustParticle(this.demoCars[i]);
+          if (this.settings.fxEnabled) {
+            this.demoCars[i].pushTrailPoint();
+            if (Math.random() < 0.22) {
+              this.spawnExhaustParticle(this.demoCars[i]);
+            }
           }
         }
 
@@ -1453,6 +1582,19 @@
         p.y += p.vy * dt;
         p.life -= dt;
         if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      // Decay acoustic string vibration & drift warm workshop motes
+      this.stringEnergy = Math.max(0, this.stringEnergy - dt * 1.4);
+      if (this.settings.fxEnabled) {
+        for (let i = 0; i < this.ambientMotes.length; i++) {
+          const m = this.ambientMotes[i];
+          m.x += (m.vx + Math.sin(this.elapsed * 0.6 + m.phase) * 0.004) * dt;
+          m.y += m.vy * dt;
+          if (m.y < -0.05) { m.y = 1.05; m.x = Math.random(); }
+          if (m.x < -0.05) m.x = 1.05;
+          if (m.x > 1.05) m.x = -0.05;
+        }
       }
     }
 
@@ -1559,15 +1701,108 @@
         ctx.globalAlpha = 1;
       }
 
-      // Render vehicles
+      // Render electric racing trails & vehicles
       if (this.state === 'racing' || this.state === 'paused') {
+        if (this.settings.fxEnabled) this.renderCarTrail(ctx, this.playerCar, this.activeTrack.voltageColor);
         this.playerCar.render(ctx, this.settings.fxEnabled);
       } else {
         for (let i = 0; i < this.demoCars.length; i++) {
+          if (this.settings.fxEnabled) {
+            this.renderCarTrail(ctx, this.demoCars[i], i === 1 ? '#72e6bc' : this.activeTrack.voltageColor);
+          }
           this.demoCars[i].render(ctx, this.settings.fxEnabled);
         }
       }
 
+      ctx.restore();
+
+      // Screen-space acoustic workshop strings, oscilloscope & drifting motes
+      if (this.settings.fxEnabled) {
+        this.renderAmbientMotes(ctx, w, h);
+        if (this.state === 'menu' || this.state === 'loading') {
+          this.renderAcousticStrings(ctx, w, h);
+          this.renderOscilloscope(ctx, w, h);
+        }
+      }
+    }
+
+    renderCarTrail(ctx, car, color) {
+      const pts = car.trail;
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 1; i < pts.length; i++) {
+        const t = i / pts.length;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = t * 0.42;
+        ctx.lineWidth = 2 + t * 5;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    renderAmbientMotes(ctx, w, h) {
+      ctx.save();
+      for (let i = 0; i < this.ambientMotes.length; i++) {
+        const m = this.ambientMotes[i];
+        const pulse = 0.65 + 0.35 * Math.sin(this.elapsed * 2.1 + m.phase);
+        ctx.globalAlpha = m.alpha * pulse;
+        ctx.fillStyle = m.tint;
+        ctx.beginPath();
+        ctx.arc(m.x * w, m.y * h, m.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    renderAcousticStrings(ctx, w, h) {
+      const topYs = [18, 28, 38];
+      const botYs = [h - 38, h - 28, h - 18];
+      const amp = 1.2 + this.stringEnergy * 8.5;
+
+      ctx.save();
+      const drawSet = (ys, baseAlpha) => {
+        for (let i = 0; i < ys.length; i++) {
+          const y = ys[i];
+          const vib = Math.sin(this.elapsed * (16 + i * 5.2)) * amp * (1 - i * 0.18);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.quadraticCurveTo(w * 0.5, y + vib, w, y);
+          ctx.strokeStyle = i === 1 ? 'rgba(244, 200, 114, ' + baseAlpha + ')' : 'rgba(216, 155, 60, ' + (baseAlpha * 0.65) + ')';
+          ctx.lineWidth = i === 0 ? 1.2 : 0.85;
+          ctx.stroke();
+        }
+      };
+
+      const alpha = 0.12 + this.stringEnergy * 0.22;
+      drawSet(topYs, alpha);
+      drawSet(botYs, alpha * 0.85);
+      ctx.restore();
+    }
+
+    renderOscilloscope(ctx, w, h) {
+      const baseY = h - 54;
+      const amp = 8 + this.stringEnergy * 14;
+      ctx.save();
+      ctx.beginPath();
+      const step = 12;
+      for (let x = 0; x <= w; x += step) {
+        const nx = x / w;
+        const env = Math.sin(nx * Math.PI);
+        const y = baseY + (
+          Math.sin(nx * 18 - this.elapsed * 3.4) * 0.65 +
+          Math.sin(nx * 37 + this.elapsed * 5.1) * 0.35
+        ) * amp * env;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = this.activeTrack.voltageColor;
+      ctx.globalAlpha = 0.26 + this.stringEnergy * 0.24;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
       ctx.restore();
     }
 
