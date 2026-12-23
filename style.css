@@ -1317,6 +1317,114 @@ kbd {
   align-items: flex-end;
 }
 
+.hud-top-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.hud-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(14, 10, 7, 0.86);
+  border: 1px solid rgba(216, 155, 60, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.hud-progress-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  color: var(--ivory-subtle);
+}
+
+.hud-progress-track {
+  position: relative;
+  flex: 1 1 160px;
+  min-width: 110px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.hud-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--copper), var(--brass-bright), var(--patina));
+  box-shadow: 0 0 8px rgba(79, 176, 141, 0.45);
+  transition: width 90ms linear;
+}
+
+.progress-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(14, 10, 7, 0.72);
+  pointer-events: none;
+}
+
+.hud-progress-pct {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  min-width: 32px;
+  text-align: right;
+}
+
+.stability-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(79, 176, 141, 0.14);
+  border: 1px solid rgba(79, 176, 141, 0.45);
+  color: #82edc5;
+  white-space: nowrap;
+}
+
+.stability-pill[data-state="warn"] {
+  background: rgba(216, 155, 60, 0.16);
+  border-color: rgba(244, 200, 114, 0.55);
+  color: var(--brass-bright);
+}
+
+.stability-pill[data-state="unstable"] {
+  background: rgba(226, 98, 64, 0.2);
+  border-color: rgba(232, 96, 62, 0.7);
+  color: #ff9c7d;
+  animation: pulseDot 0.9s ease-in-out infinite;
+}
+
+.finish-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.finish-stat {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 9, 6, 0.72);
+  border: 1px solid rgba(216, 155, 60, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.finish-stat-val {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
 .hud-cluster,
 .hud-actions {
   display: flex;
@@ -1815,7 +1923,8 @@ kbd {
 }
 
 #hud-rpm-needle {
-  transform-origin: 60px 60px;
+  /* Rotation origin handled explicitly by SVG rotate(angle 60 60) */
+  filter: drop-shadow(0 0 4px rgba(244, 200, 114, 0.6));
 }
 
 .hud-speedo-readout {
@@ -1891,7 +2000,7 @@ kbd {
 /* Toast Notification (positioned beneath top HUD so potentiometer console stays clear) */
 .toast {
   position: fixed;
-  top: 72px;
+  top: 98px;
   left: 50%;
   transform: translate(-50%, -12px);
   z-index: 60;

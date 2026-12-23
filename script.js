@@ -283,6 +283,18 @@
     balanceSnap() {
       this.playTone(587.33, 0.08, 'sine', 0.06);
     }
+
+    collisionBump(intensity) {
+      const vol = clamp(intensity || 0.5, 0.15, 1) * 0.12;
+      this.playTone(135, 0.11, 'sawtooth', vol);
+    }
+
+    finishFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        window.setTimeout(() => this.playTone(n, 0.22, 'triangle', 0.09), idx * 95);
+      });
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -308,6 +320,9 @@
       this.rightRotorDeg = 0;
       this.lastTickTime = 0;
       this.pulseTimer = 0;
+      this.stability = 1.0;    // 0..1 chassis stability driven by balance state
+      this.balanceSum = 0;
+      this.balanceCount = 0;
       this.recompute();
     }
 
@@ -318,7 +333,15 @@
       this.rightRpm = 0;
       this.pulseTimer = 0;
       this.limitState = 'none';
+      this.stability = 1.0;
+      this.balanceSum = 0;
+      this.balanceCount = 0;
       this.recompute();
+    }
+
+    getAverageBalancePct() {
+      if (this.balanceCount === 0) return 100;
+      return Math.round((this.balanceSum / this.balanceCount) * 100);
     }
 
     setPotPosition(pos, snapCenter) {
@@ -426,6 +449,20 @@
       // Advance independent motor shaft angles (deg)
       this.leftRotorDeg = (this.leftRotorDeg + (this.leftRpm / 60) * 6.2 * dt) % 360;
       this.rightRotorDeg = (this.rightRotorDeg + (this.rightRpm / 60) * 6.2 * dt) % 360;
+
+      // Update live stability rating based on voltage distribution & speed
+      const targetStab = this.balanceState === 'optimal'
+        ? 1.0
+        : (this.balanceState === 'tilted'
+          ? 0.88 - (Math.abs(this.potPos) - 0.1) * 0.45
+          : 0.62 - (Math.abs(this.potPos) - 0.5) * 0.58 * (0.45 + speedRatio * 0.55));
+      this.stability = lerp(this.stability, clamp(targetStab, 0.25, 1.0), Math.min(1, dt * 4.5));
+
+      // Accumulate average voltage balance for finish summary
+      if (speedRatio > 0.08) {
+        this.balanceSum += clamp(1.0 - Math.abs(this.potPos) * 0.85, 0, 1);
+        this.balanceCount += 1;
+      }
 
       return changedByKey;
     }
@@ -1693,6 +1730,8 @@
     constructor(options) {
       this.x = options.x || 0;
       this.y = options.y || 0;
+      this.vx = 0;
+      this.vy = 0;
       this.angle = options.angle || 0;
       this.speed = 0;
       this.steer = 0;
@@ -1701,14 +1740,16 @@
       this.length = 48;
       this.width = 25;
       this.isPlayer = Boolean(options.isPlayer);
-      this.maxSpeed = options.maxSpeed || 460;
-      this.accel = options.accel || 390;
-      this.braking = options.braking || 520;
+      this.maxSpeed = options.maxSpeed || 485;
+      this.accel = options.accel || 430;
+      this.braking = options.braking || 560;
       this.drifting = false;
       this.distanceOnSpline = options.distanceOnSpline || 0;
+      this.totalDistance = 0;
       this.laneOffset = options.laneOffset || 0;
       this.cruiseSpeed = options.cruiseSpeed || 240;
       this.lastProgress = 0;
+      this.checkpointHit = false;
       this.trail = [];
     }
 
@@ -1722,15 +1763,20 @@
       if (this.trail.length > 18) this.trail.shift();
     }
 
-    resetToTrack(track, laneOffset) {
+    resetToTrack(track, laneOffset, backOffset) {
       const start = track.sampleAtDistance(0);
-      this.x = start.x - start.tx * 28 + start.nx * (laneOffset || 0);
-      this.y = start.y - start.ty * 28 + start.ny * (laneOffset || 0);
+      const back = backOffset !== undefined ? backOffset : 36;
+      this.x = start.x - start.tx * back + start.nx * (laneOffset || 0);
+      this.y = start.y - start.ty * back + start.ny * (laneOffset || 0);
       this.angle = start.angle;
+      this.vx = 0;
+      this.vy = 0;
       this.speed = 0;
       this.steer = 0;
       this.drifting = false;
-      this.lastProgress = 0.96;
+      this.lastProgress = 0.98;
+      this.checkpointHit = false;
+      this.totalDistance = 0;
       this.trail.length = 0;
     }
 
@@ -1738,82 +1784,140 @@
       const throttle = (input.up ? 1 : 0) - (input.down ? 1 : 0);
       const handbrake = input.drift;
 
-      // Twin-motor efficiency & voltage distribution steering
+      // Twin-motor efficiency, stability & voltage distribution steering
       const efficiency = motorSystem ? motorSystem.efficiency : 1.0;
+      const stability = motorSystem ? motorSystem.stability : 1.0;
       const potSteer = motorSystem ? motorSystem.potPos : ((input.right ? 1 : 0) - (input.left ? 1 : 0));
 
-      // Off-track damping so the car feels grounded on the circuit
+      const fx = Math.cos(this.angle);
+      const fy = Math.sin(this.angle);
+      const rx = -fy;
+      const ry = fx;
+
+      // Project world velocity onto forward and lateral axes
+      let fwdVel = this.vx * fx + this.vy * fy;
+      let latVel = this.vx * rx + this.vy * ry;
+
       const nearest = track.findClosestSample(this.x, this.y);
       const onTrack = nearest.dist <= track.trackWidth * 0.56;
-      const surfaceGrip = onTrack ? 1.0 : 0.62;
-      const surfaceDrag = onTrack ? 1.15 : 2.9;
+      const surfaceGrip = onTrack ? 1.0 : 0.65;
+      const coastDrag = onTrack ? 0.95 : 2.6;
 
+      // Realistic motor acceleration & deceleration curves
       if (throttle > 0) {
-        this.speed += this.accel * efficiency * surfaceGrip * dt;
+        const torqueCurve = 1.0 - clamp(Math.abs(fwdVel) / (this.maxSpeed * 1.15), 0, 0.58);
+        fwdVel += this.accel * efficiency * surfaceGrip * torqueCurve * dt;
       } else if (throttle < 0) {
-        if (this.speed > 20) {
-          this.speed -= this.braking * dt;
+        if (fwdVel > 18) {
+          fwdVel -= this.braking * dt;
         } else {
-          this.speed -= this.accel * 0.55 * dt;
+          fwdVel -= this.accel * 0.52 * dt;
         }
       } else {
-        this.speed -= this.speed * Math.min(1, surfaceDrag * dt);
+        // Smooth rolling / engine deceleration
+        fwdVel *= Math.max(0, 1 - coastDrag * dt);
       }
 
-      if (handbrake && Math.abs(this.speed) > 40) {
-        this.speed -= Math.sign(this.speed) * 185 * dt;
-        this.drifting = Math.abs(potSteer) > 0.12 && Math.abs(this.speed) > 105;
+      // Voltage-imbalance speed scrub (poor distribution genuinely loses speed!)
+      if (motorSystem && motorSystem.balanceState === 'overload') {
+        fwdVel *= Math.max(0, 1 - 0.95 * dt);
+      } else if (motorSystem && motorSystem.balanceState === 'tilted') {
+        fwdVel *= Math.max(0, 1 - 0.16 * dt);
+      }
+
+      if (handbrake && Math.abs(fwdVel) > 35) {
+        fwdVel -= Math.sign(fwdVel) * 195 * dt;
+        this.drifting = Math.abs(potSteer) > 0.12 && Math.abs(fwdVel) > 100;
       } else {
         this.drifting = false;
       }
 
-      // Voltage balance directly controls top racing performance!
-      const maxForward = (onTrack ? this.maxSpeed : this.maxSpeed * 0.58) * (0.55 + efficiency * 0.45);
-      this.speed = clamp(this.speed, -150, maxForward);
+      const maxForward = (onTrack ? this.maxSpeed : this.maxSpeed * 0.6) * (0.50 + efficiency * 0.50);
+      fwdVel = clamp(fwdVel, -155, maxForward);
+      if (Math.abs(fwdVel) < 2.5 && throttle === 0) fwdVel = 0;
 
-      if (Math.abs(this.speed) < 3 && throttle === 0) {
-        this.speed = 0;
-      }
-
-      // Smooth steering response scaled directly by the soundboard-fret potentiometer
-      const targetSteer = potSteer * (this.drifting ? 1.38 : 1.0);
+      // Smooth steering scaled by speed & potentiometer setting
+      const targetSteer = potSteer * (this.drifting ? 1.35 : 1.0);
       this.steer = lerp(this.steer, targetSteer, Math.min(1, dt * 11));
 
-      const speedFactor = clamp(Math.abs(this.speed) / 140, 0, 1);
-      const reverseDir = this.speed >= 0 ? 1 : -1;
-      const turnRate = (this.drifting ? 3.1 : 2.4) * speedFactor;
+      const speedFactor = clamp(Math.abs(fwdVel) / 130, 0, 1);
+      const reverseDir = fwdVel >= 0 ? 1 : -1;
+      const turnRate = (this.drifting ? 3.05 : 2.38) * speedFactor;
 
-      // Subtle voltage-imbalance chatter when severely overloaded
-      const wobble = motorSystem && motorSystem.balanceState === 'overload' && Math.abs(this.speed) > 90
-        ? Math.sin(performance.now() * 0.032) * 0.18
+      // Instability chatter proportional to voltage overload & low stability
+      const instability = clamp(1 - stability, 0, 0.75);
+      const wobble = instability > 0.18 && Math.abs(fwdVel) > 85
+        ? Math.sin(performance.now() * 0.028) * instability * 0.36
         : 0;
 
       this.angle = normalizeAngle(this.angle + (this.steer * turnRate + wobble) * reverseDir * dt);
 
-      this.x += Math.cos(this.angle) * this.speed * dt;
-      this.y += Math.sin(this.angle) * this.speed * dt;
+      // Lateral tire grip (drift slides smoothly instead of snapping stiffly!)
+      const lateralGrip = this.drifting ? 2.6 : (onTrack ? 8.2 : 5.2) * (0.65 + stability * 0.35);
+      latVel *= Math.max(0, 1 - lateralGrip * dt);
 
-      // Firm boundary containment at the mahogany/brass guard rail (with smooth slide)
+      // Reconstruct world velocity vector with updated heading
+      const nfx = Math.cos(this.angle);
+      const nfy = Math.sin(this.angle);
+      const nrx = -nfy;
+      const nry = nfx;
+      this.vx = nfx * fwdVel + nrx * latVel;
+      this.vy = nfy * fwdVel + nry * latVel;
+      this.speed = fwdVel;
+
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      // Physical guard-rail collision response with bounce, slide & spark data
+      let collision = null;
       const railLimit = track.trackWidth * 0.5 - this.width * 0.52;
       if (nearest.dist > railLimit) {
-        const pushX = (this.x - nearest.sample.x) / (nearest.dist || 1);
-        const pushY = (this.y - nearest.sample.y) / (nearest.dist || 1);
-        this.x = nearest.sample.x + pushX * railLimit;
-        this.y = nearest.sample.y + pushY * railLimit;
-        this.speed *= 0.92;
+        const outX = (this.x - nearest.sample.x) / (nearest.dist || 1);
+        const outY = (this.y - nearest.sample.y) / (nearest.dist || 1);
+        const contactX = nearest.sample.x + outX * (railLimit + this.width * 0.45);
+        const contactY = nearest.sample.y + outY * (railLimit + this.width * 0.45);
+
+        this.x = nearest.sample.x + outX * railLimit;
+        this.y = nearest.sample.y + outY * railLimit;
+
+        const vn = this.vx * outX + this.vy * outY;
+        if (vn > 0) {
+          const restitution = 0.24;
+          this.vx -= (1 + restitution) * vn * outX;
+          this.vy -= (1 + restitution) * vn * outY;
+          // Tangential rail scrub (keeps forward racing slide smooth)
+          this.vx *= 0.92;
+          this.vy *= 0.92;
+          this.speed = this.vx * nfx + this.vy * nfy;
+
+          const intensity = clamp(vn / 260, 0, 1);
+          if (intensity > 0.14) {
+            collision = { x: contactX, y: contactY, intensity };
+            if (motorSystem) {
+              motorSystem.stability = Math.max(0.25, motorSystem.stability - intensity * 0.14);
+            }
+          }
+        }
       }
 
-      return nearest;
+      return { nearest, collision };
     }
 
     updateAutopilot(dt, track) {
+      const prevD = this.distanceOnSpline;
       this.distanceOnSpline = (this.distanceOnSpline + this.cruiseSpeed * dt) % track.totalLength;
+      this.totalDistance += Math.max(0, this.cruiseSpeed * dt);
+      if (prevD > this.distanceOnSpline) {
+        // Wrapped start/finish
+      }
       const sample = track.sampleAtDistance(this.distanceOnSpline);
       const targetX = sample.x + sample.nx * this.laneOffset;
       const targetY = sample.y + sample.ny * this.laneOffset;
       const prevAngle = this.angle;
       const targetAngle = Math.atan2(targetY - this.y, targetX - this.x);
       this.angle = prevAngle + normalizeAngle(targetAngle - prevAngle) * Math.min(1, dt * 10);
+      this.vx = (targetX - this.x) / (dt || 0.016);
+      this.vy = (targetY - this.y) / (dt || 0.016);
       this.x = targetX;
       this.y = targetY;
       this.speed = this.cruiseSpeed;
@@ -1939,7 +2043,7 @@
       this.tracks = TRACKS.map((bp) => new Track(bp));
       this.activeTrack = this.getTrackById(this.settings.trackId);
 
-      // Game states: 'loading' | 'menu' | 'racing' | 'paused' | 'standby'
+      // Game states: 'loading' | 'menu' | 'racing' | 'paused' | 'finished' | 'standby'
       this.state = 'loading';
       this.activeModalId = null;
 
@@ -1957,15 +2061,19 @@
       this.camX = 0;
       this.camY = 0;
       this.camZoom = 1;
+      this.camShake = 0;
 
       // Input state
       this.input = { up: false, down: false, left: false, right: false, drift: false };
 
       // Race telemetry
       this.lap = 1;
+      this.raceProgress = 0;
+      this.racePosition = 1;
       this.raceTimer = 0;
       this.lapStartTime = 0;
       this.bestLap = Infinity;
+      this.lastBumpSound = 0;
       this.toastTimer = 0;
 
       // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks)
@@ -1980,6 +2088,10 @@
         new Vehicle({ bodyColor: '#c86d3b', stripeColor: '#f4c872', cruiseSpeed: 235, laneOffset: -26, distanceOnSpline: 0 }),
         new Vehicle({ bodyColor: '#2f6f5b', stripeColor: '#e8d7b6', cruiseSpeed: 215, laneOffset: 24, distanceOnSpline: 340 }),
         new Vehicle({ bodyColor: '#7a2f26', stripeColor: '#f1c76e', cruiseSpeed: 255, laneOffset: -4, distanceOnSpline: 690 })
+      ];
+      this.raceRivals = [
+        new Vehicle({ bodyColor: '#2f6f5b', stripeColor: '#82edc5', cruiseSpeed: 280, laneOffset: -36 }),
+        new Vehicle({ bodyColor: '#7a2f26', stripeColor: '#f4c872', cruiseSpeed: 315, laneOffset: 36 })
       ];
       this.playerCar = new Vehicle({ bodyColor: '#d47c37', stripeColor: '#fff0cc', isPlayer: true });
       this.placeDemoCarsOnTrack(this.activeTrack);
@@ -2033,9 +2145,13 @@
 
         gameHud: document.getElementById('game-hud'),
         hudTrackLabel: document.getElementById('hud-track-label'),
+        hudPos: document.getElementById('hud-pos'),
         hudLap: document.getElementById('hud-lap'),
         hudTimer: document.getElementById('hud-timer'),
         hudBestLap: document.getElementById('hud-best-lap'),
+        hudProgressFill: document.getElementById('hud-progress-fill'),
+        hudProgressPct: document.getElementById('hud-progress-pct'),
+        hudStabilityPill: document.getElementById('hud-stability-pill'),
         hudSpeedValue: document.getElementById('hud-speed-value'),
         hudRpmArc: document.getElementById('hud-rpm-arc'),
         hudRpmNeedle: document.getElementById('hud-rpm-needle'),
@@ -2049,6 +2165,16 @@
         btnRestartRace: document.getElementById('btn-restart-race'),
         btnPauseSettings: document.getElementById('btn-pause-settings'),
         btnReturnMenu: document.getElementById('btn-return-menu'),
+
+        // Phase 6 Race Finish Overlay
+        modalFinish: document.getElementById('modal-finish'),
+        finishPos: document.getElementById('finish-pos'),
+        finishTime: document.getElementById('finish-time'),
+        finishBest: document.getElementById('finish-best'),
+        finishBalance: document.getElementById('finish-balance'),
+        btnFinishNext: document.getElementById('btn-finish-next'),
+        btnFinishReplay: document.getElementById('btn-finish-replay'),
+        btnFinishMenu: document.getElementById('btn-finish-menu'),
 
         trackCardsContainer: document.getElementById('track-cards-container'),
         settingAudioEnabled: document.getElementById('setting-audio-enabled'),
@@ -2223,8 +2349,11 @@
 
       this.dom.loadingScreen.classList.toggle('is-active', newState === 'loading');
       this.dom.mainMenu.classList.toggle('is-active', newState === 'menu');
-      this.dom.gameHud.classList.toggle('is-active', newState === 'racing' || newState === 'paused');
+      this.dom.gameHud.classList.toggle('is-active', newState === 'racing' || newState === 'paused' || newState === 'finished');
       this.dom.pauseMenu.classList.toggle('is-active', newState === 'paused');
+      if (this.dom.modalFinish) {
+        this.dom.modalFinish.classList.toggle('is-active', newState === 'finished');
+      }
       if (this.dom.standbyScreen) {
         this.dom.standbyScreen.classList.toggle('is-active', newState === 'standby');
       }
@@ -2266,16 +2395,85 @@
       this.skidMarks.length = 0;
       this.particles.length = 0;
       this.motors.reset();
-      this.playerCar.resetToTrack(this.activeTrack, 0);
+      this.playerCar.resetToTrack(this.activeTrack, 0, 42);
+      this.placeRivalsOnGrid(this.activeTrack);
       this.lap = 1;
+      this.raceProgress = 0;
+      this.racePosition = 3;
       this.raceTimer = 0;
       this.lapStartTime = 0;
       this.bestLap = Infinity;
+      this.camShake = 0;
       this.camX = this.playerCar.x;
       this.camY = this.playerCar.y;
       this.updateHud();
       this.setState('racing');
       this.showToast('Level ' + this.activeTrack.level + ' — ' + this.activeTrack.name);
+    }
+
+    placeRivalsOnGrid(track) {
+      const levelSpeedBonus = (this.activeTrack.level - 1) * 32;
+      const configs = [
+        { laneOffset: -36, back: 0, speed: 295 + levelSpeedBonus },
+        { laneOffset: 36, back: -20, speed: 325 + levelSpeedBonus }
+      ];
+      this.raceRivals.forEach((rival, idx) => {
+        const cfg = configs[idx];
+        rival.laneOffset = cfg.laneOffset;
+        rival.cruiseSpeed = cfg.speed;
+        rival.distanceOnSpline = (track.totalLength - cfg.back) % track.totalLength;
+        rival.totalDistance = Math.max(0, -cfg.back);
+        const s = track.sampleAtDistance(rival.distanceOnSpline);
+        rival.x = s.x + s.nx * cfg.laneOffset;
+        rival.y = s.y + s.ny * cfg.laneOffset;
+        rival.angle = s.angle;
+        rival.vx = 0;
+        rival.vy = 0;
+        rival.trail.length = 0;
+      });
+    }
+
+    spawnSparkBurst(x, y, count, color) {
+      if (!this.settings.fxEnabled) return;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 65 + Math.random() * 190;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 1.6 + Math.random() * 2.2,
+          life: 0.22 + Math.random() * 0.24,
+          maxLife: 0.46,
+          color: color || (Math.random() < 0.5 ? '#fff0cf' : '#ff9d66')
+        });
+      }
+      if (this.particles.length > 180) {
+        this.particles.splice(0, this.particles.length - 180);
+      }
+    }
+
+    formatOrdinal(pos) {
+      if (pos === 1) return '1ST';
+      if (pos === 2) return '2ND';
+      if (pos === 3) return '3RD';
+      return pos + 'TH';
+    }
+
+    finishRace() {
+      this.audio.finishFanfare();
+      this.pluckStrings(1.3);
+      if (this.dom.finishPos) this.dom.finishPos.textContent = this.formatOrdinal(this.racePosition);
+      if (this.dom.finishTime) this.dom.finishTime.textContent = formatRaceTime(this.raceTimer);
+      if (this.dom.finishBest) this.dom.finishBest.textContent = formatRaceTime(this.bestLap);
+      if (this.dom.finishBalance) this.dom.finishBalance.textContent = this.motors.getAverageBalancePct() + '%';
+      if (this.dom.btnFinishNext) {
+        const nextIdx = this.tracks.findIndex((t) => t.id === this.activeTrack.id) + 1;
+        this.dom.btnFinishNext.querySelector('.btn-label').textContent =
+          nextIdx < this.tracks.length ? 'NEXT LEVEL \u2192' : 'PLAY LEVEL 1 \u2192';
+      }
+      this.setState('finished');
     }
 
     resetPlayerPosition() {
@@ -2578,6 +2776,24 @@
         this.setState('menu');
       });
 
+      if (this.dom.btnFinishNext) {
+        this.dom.btnFinishNext.addEventListener('click', () => {
+          const idx = this.tracks.findIndex((t) => t.id === this.activeTrack.id);
+          const nextTrack = this.tracks[(idx + 1) % this.tracks.length];
+          this.startRace(nextTrack.id);
+        });
+      }
+      if (this.dom.btnFinishReplay) {
+        this.dom.btnFinishReplay.addEventListener('click', () => this.startRace(this.activeTrack.id));
+      }
+      if (this.dom.btnFinishMenu) {
+        this.dom.btnFinishMenu.addEventListener('click', () => {
+          this.audio.click();
+          this.closeModal();
+          this.setState('menu');
+        });
+      }
+
       // Keyboard controls
       window.addEventListener('keydown', (e) => this.handleKeyDown(e));
       window.addEventListener('keyup', (e) => this.handleKeyUp(e));
@@ -2837,7 +3053,7 @@
         }
       }
 
-      if (this.state !== 'paused') {
+      if (this.state !== 'paused' && this.state !== 'finished') {
         this.elapsed += dt;
         this.update(dt);
       }
@@ -2858,24 +3074,90 @@
             this.audio.fretTick(this.motors.potPos);
           }
         }
-        const nearest = this.playerCar.updatePlayer(dt, this.input, this.activeTrack, this.motors);
 
-        // Lap crossing detection (forward wrap from >0.82 to <0.18)
-        if (this.playerCar.lastProgress > 0.82 && nearest.progress < 0.18 && this.raceTimer - this.lapStartTime > 4) {
+        const result = this.playerCar.updatePlayer(dt, this.input, this.activeTrack, this.motors);
+        const nearest = result.nearest;
+
+        // Guard-rail collision FX (sparks + camera impulse + damped thud)
+        if (result.collision) {
+          this.camShake = Math.max(this.camShake, result.collision.intensity * 9);
+          this.spawnSparkBurst(result.collision.x, result.collision.y, 8, '#ffd27a');
+          const now = performance.now();
+          if (now - this.lastBumpSound > 160) {
+            this.lastBumpSound = now;
+            this.audio.collisionBump(result.collision.intensity);
+          }
+        }
+
+        // Overload instability sparks on player car when running severely unbalanced
+        if (this.settings.fxEnabled && this.motors.balanceState === 'overload' && Math.abs(this.playerCar.speed) > 120 && Math.random() < 0.25) {
+          this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 1, '#ff8d6b');
+        }
+
+        // Update live AI rival pace racers & elastic car-to-car collisions
+        for (let i = 0; i < this.raceRivals.length; i++) {
+          const rival = this.raceRivals[i];
+          rival.updateAutopilot(dt, this.activeTrack);
+          if (this.settings.fxEnabled) rival.pushTrailPoint();
+
+          const dx = this.playerCar.x - rival.x;
+          const dy = this.playerCar.y - rival.y;
+          const dist = Math.hypot(dx, dy);
+          const minSep = 34;
+          if (dist > 0.01 && dist < minSep) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = minSep - dist;
+            this.playerCar.x += nx * overlap * 0.78;
+            this.playerCar.y += ny * overlap * 0.78;
+            this.playerCar.vx += nx * 135;
+            this.playerCar.vy += ny * 135;
+            this.playerCar.speed *= 0.88;
+            this.camShake = Math.max(this.camShake, 5.5);
+            this.motors.stability = Math.max(0.25, this.motors.stability - 0.08);
+            this.spawnSparkBurst((this.playerCar.x + rival.x) * 0.5, (this.playerCar.y + rival.y) * 0.5, 7, '#ffefbe');
+            const now = performance.now();
+            if (now - this.lastBumpSound > 180) {
+              this.lastBumpSound = now;
+              this.audio.collisionBump(0.6);
+            }
+          }
+        }
+
+        // Monotonic checkpoint gating & continuous race progress (0..100%)
+        if (nearest.progress > 0.35 && nearest.progress < 0.72) {
+          this.playerCar.checkpointHit = true;
+        }
+        if (this.playerCar.checkpointHit && this.playerCar.lastProgress > 0.80 && nearest.progress < 0.20) {
           const lapTime = this.raceTimer - this.lapStartTime;
           this.lapStartTime = this.raceTimer;
+          this.playerCar.checkpointHit = false;
           if (lapTime < this.bestLap) this.bestLap = lapTime;
-          this.audio.lapChime();
 
           if (this.lap < TOTAL_LAPS) {
+            this.audio.lapChime();
             this.lap += 1;
             this.showToast('Lap ' + this.lap + ' / ' + TOTAL_LAPS + ' — ' + formatRaceTime(lapTime));
           } else {
-            this.showToast('Finish! Best Lap ' + formatRaceTime(this.bestLap));
-            this.lap = 1;
+            this.raceProgress = 1.0;
+            this.updateHud();
+            this.finishRace();
+            return;
           }
         }
         this.playerCar.lastProgress = nearest.progress;
+
+        // Track continuous player progress across all 3 laps
+        const lapFrac = this.playerCar.checkpointHit || nearest.progress < 0.80 ? nearest.progress : 0;
+        const playerDist = ((this.lap - 1) + lapFrac) * this.activeTrack.totalLength;
+        this.raceProgress = clamp(playerDist / (TOTAL_LAPS * this.activeTrack.totalLength), 0, 1);
+
+        // Compute live race position against the 2 AI rivals
+        let aheadCount = 0;
+        for (let i = 0; i < this.raceRivals.length; i++) {
+          if (this.raceRivals[i].totalDistance > playerDist) aheadCount += 1;
+        }
+        this.racePosition = 1 + aheadCount;
 
         // Skid marks, electrical racing trail & sparks when FX enabled
         if (this.settings.fxEnabled && Math.abs(this.playerCar.speed) > 40) {
@@ -2888,11 +3170,12 @@
           this.spawnExhaustParticle(this.playerCar);
         }
 
-        // Smooth predictive camera follow
+        // Smooth predictive camera follow + micro-shake decay
         const lookAheadX = Math.cos(this.playerCar.angle) * (this.playerCar.speed * 0.22);
         const lookAheadY = Math.sin(this.playerCar.angle) * (this.playerCar.speed * 0.22);
-        this.camX = lerp(this.camX, this.playerCar.x + lookAheadX, Math.min(1, dt * 6));
-        this.camY = lerp(this.camY, this.playerCar.y + lookAheadY, Math.min(1, dt * 6));
+        this.camX = lerp(this.camX, this.playerCar.x + lookAheadX, Math.min(1, dt * 6.5));
+        this.camY = lerp(this.camY, this.playerCar.y + lookAheadY, Math.min(1, dt * 6.5));
+        this.camShake = Math.max(0, this.camShake - dt * 24);
         const speedZoom = 0.96 - clamp(Math.abs(this.playerCar.speed) / 480, 0, 1) * 0.14;
         const baseScale = clamp(Math.min(this.viewW / 1280, this.viewH / 720), 0.65, 1.12);
         this.camZoom = lerp(this.camZoom, speedZoom * baseScale, Math.min(1, dt * 4));
@@ -2995,12 +3278,26 @@
 
     updateHud() {
       const speedKmh = Math.round(Math.abs(this.playerCar.speed) * 0.42);
-      const ratio = clamp(speedKmh / 195, 0, 1);
+      const ratio = clamp(speedKmh / 205, 0, 1);
 
+      if (this.dom.hudPos) this.dom.hudPos.textContent = this.racePosition + ' / 3';
       this.dom.hudLap.textContent = this.lap + ' / ' + TOTAL_LAPS;
       this.dom.hudTimer.textContent = formatRaceTime(this.raceTimer);
       this.dom.hudBestLap.textContent = formatRaceTime(this.bestLap);
       this.dom.hudSpeedValue.textContent = String(speedKmh);
+
+      const progPct = Math.round(this.raceProgress * 100);
+      if (this.dom.hudProgressFill) this.dom.hudProgressFill.style.width = progPct + '%';
+      if (this.dom.hudProgressPct) this.dom.hudProgressPct.textContent = progPct + '%';
+
+      if (this.dom.hudStabilityPill) {
+        const stabPct = Math.round(this.motors.stability * 100);
+        this.dom.hudStabilityPill.textContent = 'STAB ' + stabPct + '%';
+        this.dom.hudStabilityPill.setAttribute(
+          'data-state',
+          stabPct >= 82 ? 'stable' : (stabPct >= 58 ? 'warn' : 'unstable')
+        );
+      }
 
       const offset = SPEEDO_ARC_LENGTH * (1 - ratio);
       const needleDeg = -135 + ratio * 270;
@@ -3083,7 +3380,7 @@
       const h = this.viewH;
       const th = this.activeTrack.theme;
 
-      const racing = this.state === 'racing' || this.state === 'paused';
+      const racing = this.state === 'racing' || this.state === 'paused' || this.state === 'finished';
       const envState = {
         racing,
         fxEnabled: this.settings.fxEnabled,
@@ -3107,8 +3404,11 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
+      const shakeX = this.camShake > 0.1 ? (Math.random() - 0.5) * this.camShake : 0;
+      const shakeY = this.camShake > 0.1 ? (Math.random() - 0.5) * this.camShake : 0;
+
       ctx.save();
-      ctx.translate(w * 0.5, h * 0.5);
+      ctx.translate(w * 0.5 + shakeX, h * 0.5 + shakeY);
       ctx.scale(this.camZoom, this.camZoom);
       ctx.translate(-this.camX, -this.camY);
 
@@ -3141,8 +3441,13 @@
         ctx.globalAlpha = 1;
       }
 
-      // 5. Electric racing trails & vehicles
+      // 5. Electric racing trails & vehicles (player + rival pace racers)
       if (racing) {
+        for (let i = 0; i < this.raceRivals.length; i++) {
+          const r = this.raceRivals[i];
+          if (this.settings.fxEnabled) this.renderCarTrail(ctx, r, i === 0 ? '#72e6bc' : '#f4c872');
+          r.render(ctx, this.settings.fxEnabled);
+        }
         if (this.settings.fxEnabled) this.renderCarTrail(ctx, this.playerCar, this.activeTrack.voltageColor);
         this.playerCar.render(ctx, this.settings.fxEnabled, this.motors);
       } else {
