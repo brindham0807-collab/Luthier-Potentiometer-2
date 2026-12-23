@@ -1265,13 +1265,38 @@
       ctx.fillRect(-9, half + 6, 18, 18);
       ctx.strokeRect(-9, half + 6, 18, 18);
 
+      // Live chasing gantry bulbs + glowing finish-ready shimmer
+      const finishReady = Boolean(envState && envState.finishReady);
+      if (finishReady) {
+        const sweepY = Math.sin(timeSec * 6.0) * lineHalf * 0.72;
+        const glow = ctx.createRadialGradient(0, sweepY, 4, 0, sweepY, 56);
+        glow.addColorStop(0, 'rgba(130, 237, 197, 0.58)');
+        glow.addColorStop(0.6, 'rgba(244, 200, 114, 0.22)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(-38, -lineHalf - 6, 76, (lineHalf + 6) * 2);
+      }
+
+      const bulbCount = 5;
+      for (let b = 0; b < bulbCount; b++) {
+        const by = -lineHalf + 14 + (b / (bulbCount - 1)) * (lineHalf * 2 - 28);
+        const phase = Math.sin(timeSec * (finishReady ? 12 : 4.5) - b * 0.9);
+        const lit = phase > 0.25;
+        ctx.fillStyle = lit
+          ? (finishReady ? '#8bf0ca' : '#fff0cf')
+          : 'rgba(216, 155, 60, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, by, lit ? 3.2 : 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Live pulsing status LEDs on gantry towers
-      const ledPulse = 0.65 + 0.35 * Math.sin(timeSec * 5.2);
-      ctx.fillStyle = envState && envState.racing ? '#4fb08d' : th.beaconColor;
+      const ledPulse = 0.65 + 0.35 * Math.sin(timeSec * (finishReady ? 9.5 : 5.2));
+      ctx.fillStyle = (envState && envState.racing) || finishReady ? '#4fb08d' : th.beaconColor;
       ctx.globalAlpha = ledPulse;
       ctx.beginPath();
-      ctx.arc(0, -half - 15, 4.5, 0, Math.PI * 2);
-      ctx.arc(0, half + 15, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, -half - 15, finishReady ? 6.0 : 4.5, 0, Math.PI * 2);
+      ctx.arc(0, half + 15, finishReady ? 6.0 : 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1353,7 +1378,93 @@
       this.motorBay = { x: 0, y: 0, w: 228, h: 104 };
       this.potDeck = { x: 0, y: 0, w: 214, h: 104 };
       this.motorPhase = 0;
+      this.floorCache = null;
+      this.floorCacheBounds = null;
       this.buildLayout();
+      this.buildFloorCache();
+    }
+
+    buildFloorCache() {
+      // Pre-render static wood planks, grain, nails, PCB grid & solder pads ONCE for silky 60 FPS!
+      const b = this.track.bounds;
+      const th = this.theme;
+      const minX = Math.floor((b.minX - 960) / 110) * 110;
+      const maxX = Math.ceil((b.maxX + 960) / 110) * 110;
+      const minY = Math.floor((b.minY - 760) / 110) * 110;
+      const maxY = Math.ceil((b.maxY + 760) / 110) * 110;
+      const width = maxX - minX;
+      const height = maxY - minY;
+      const scale = 0.5; // Half-res crisp wood texture uses 4x less GPU memory!
+
+      this.floorCacheBounds = { minX, minY, width, height };
+      if (typeof document === 'undefined' || !document.createElement) return;
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.round(width * scale));
+      off.height = Math.max(1, Math.round(height * scale));
+      const octx = off.getContext('2d');
+      if (!octx) return;
+
+      octx.scale(scale, scale);
+      octx.translate(-minX, -minY);
+
+      const plankH = 88;
+      let row = 0;
+      for (let y = minY; y <= maxY; y += plankH) {
+        octx.fillStyle = row % 2 === 0 ? th.plankBase : th.plankAlt;
+        octx.fillRect(minX, y, width, plankH - 1);
+
+        octx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        octx.fillRect(minX, y + plankH - 2, width, 2);
+
+        octx.strokeStyle = th.plankGrain;
+        octx.lineWidth = 1;
+        octx.beginPath();
+        octx.moveTo(minX, y + 22);
+        octx.lineTo(maxX, y + 22);
+        octx.moveTo(minX, y + 58);
+        octx.lineTo(maxX, y + 58);
+        octx.stroke();
+
+        const offset = (row % 2) * 180;
+        octx.fillStyle = 'rgba(216, 155, 60, 0.14)';
+        for (let x = minX + offset; x < maxX; x += 360) {
+          octx.fillRect(x, y, 2, plankH);
+          octx.beginPath();
+          octx.arc(x - 7, y + 14, 1.5, 0, Math.PI * 2);
+          octx.arc(x - 7, y + plankH - 14, 1.5, 0, Math.PI * 2);
+          octx.arc(x + 9, y + 14, 1.5, 0, Math.PI * 2);
+          octx.arc(x + 9, y + plankH - 14, 1.5, 0, Math.PI * 2);
+          octx.fill();
+        }
+        row += 1;
+      }
+
+      // PCB / cutting-mat measurement grid + circular solder pads
+      const step = 120;
+      octx.strokeStyle = th.matGrid;
+      octx.lineWidth = 1;
+      octx.beginPath();
+      for (let x = minX; x <= maxX; x += step) {
+        octx.moveTo(x, minY);
+        octx.lineTo(x, maxY);
+      }
+      for (let y = minY; y <= maxY; y += step) {
+        octx.moveTo(minX, y);
+        octx.lineTo(maxX, y);
+      }
+      octx.stroke();
+
+      octx.strokeStyle = th.wirePrimary;
+      octx.globalAlpha = 0.16;
+      octx.beginPath();
+      for (let x = minX; x <= maxX; x += step * 2) {
+        for (let y = minY; y <= maxY; y += step * 2) {
+          octx.moveTo(x + 4, y);
+          octx.arc(x, y, 4, 0, Math.PI * 2);
+        }
+      }
+      octx.stroke();
+      this.floorCache = off;
     }
 
     findClearSpot(targetX, targetY, minClearance) {
@@ -1546,79 +1657,11 @@
     }
 
     renderFloor(ctx, timeSec, envState) {
-      const th = this.theme;
-      const b = this.track.bounds;
-      const minX = Math.floor((b.minX - 960) / 110) * 110;
-      const maxX = Math.ceil((b.maxX + 960) / 110) * 110;
-      const minY = Math.floor((b.minY - 760) / 110) * 110;
-      const maxY = Math.ceil((b.maxY + 760) / 110) * 110;
-
-      // Wooden workshop bench floorboards
-      const plankH = 88;
-      ctx.save();
-      let row = 0;
-      for (let y = minY; y <= maxY; y += plankH) {
-        ctx.fillStyle = row % 2 === 0 ? th.plankBase : th.plankAlt;
-        ctx.fillRect(minX, y, maxX - minX, plankH - 1);
-
-        // Wood plank seam
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-        ctx.fillRect(minX, y + plankH - 2, maxX - minX, 2);
-
-        // Subtle grain highlight lines
-        ctx.strokeStyle = th.plankGrain;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(minX, y + 22);
-        ctx.lineTo(maxX, y + 22);
-        ctx.moveTo(minX, y + 58);
-        ctx.lineTo(maxX, y + 58);
-        ctx.stroke();
-
-        // Staggered plank butt-joints with tiny brass nail heads
-        const offset = (row % 2) * 180;
-        ctx.fillStyle = 'rgba(216, 155, 60, 0.14)';
-        for (let x = minX + offset; x < maxX; x += 360) {
-          ctx.fillRect(x, y, 2, plankH);
-          ctx.beginPath();
-          ctx.arc(x - 7, y + 14, 1.5, 0, Math.PI * 2);
-          ctx.arc(x - 7, y + plankH - 14, 1.5, 0, Math.PI * 2);
-          ctx.arc(x + 9, y + 14, 1.5, 0, Math.PI * 2);
-          ctx.arc(x + 9, y + plankH - 14, 1.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        row += 1;
+      // Single ultra-fast blit from cached offscreen workshop floor canvas!
+      if (this.floorCache && this.floorCacheBounds) {
+        const fb = this.floorCacheBounds;
+        ctx.drawImage(this.floorCache, fb.minX, fb.minY, fb.width, fb.height);
       }
-      ctx.restore();
-
-      // PCB / cutting-mat measurement grid around the circuit
-      const step = 120;
-      ctx.save();
-      ctx.strokeStyle = th.matGrid;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = minX; x <= maxX; x += step) {
-        ctx.moveTo(x, minY);
-        ctx.lineTo(x, maxY);
-      }
-      for (let y = minY; y <= maxY; y += step) {
-        ctx.moveTo(minX, y);
-        ctx.lineTo(maxX, y);
-      }
-      ctx.stroke();
-
-      // Crosshair solder pads at intersections
-      ctx.strokeStyle = th.wirePrimary;
-      ctx.globalAlpha = 0.14;
-      ctx.beginPath();
-      for (let x = minX; x <= maxX; x += step * 2) {
-        for (let y = minY; y <= maxY; y += step * 2) {
-          ctx.moveTo(x + 4, y);
-          ctx.arc(x, y, 4, 0, Math.PI * 2);
-        }
-      }
-      ctx.stroke();
-      ctx.restore();
 
       // Infield guitar-inspired soundboard centerpiece
       this.renderInfieldSoundboard(ctx, timeSec, envState);
@@ -1857,19 +1900,22 @@
         ctx.stroke();
         ctx.globalAlpha = 1;
 
-        // Animated glowing voltage pulse along the wire
+        // Dual-layer glowing voltage pulse traveling along the wire
         if (fx) {
           const t = (timeSec * w.speed * pulseSpeedBoost + i * 0.21) % 1;
           const inv = 1 - t;
           const px = inv * inv * w.a.x + 2 * inv * t * w.ctrl.x + t * t * w.b.x;
           const py = inv * inv * w.a.y + 2 * inv * t * w.ctrl.y + t * t * w.b.y;
-          ctx.fillStyle = '#fff3d4';
-          ctx.shadowColor = w.color;
-          ctx.shadowBlur = 12;
+          ctx.fillStyle = w.color;
+          ctx.globalAlpha = 0.36;
           ctx.beginPath();
-          ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+          ctx.arc(px, py, 9, 0, Math.PI * 2);
           ctx.fill();
-          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#fff8e2';
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
       ctx.restore();
@@ -2152,7 +2198,17 @@
         ctx.fill();
         ctx.stroke();
 
-        // Spinning rotor coils
+        // Spinning rotor coils + subtle luminous motion-blur ring at high RPM
+        const speedBlur = clamp((idx === 0 ? envState.leftRpmNorm : envState.rightRpmNorm) || envState.speedRatio, 0, 1);
+        if (speedBlur > 0.35) {
+          ctx.strokeStyle = th.motorGlow;
+          ctx.globalAlpha = (speedBlur - 0.35) * 0.42;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 21, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         ctx.save();
         ctx.rotate(timeSec * spin);
         for (let b = 0; b < 6; b++) {
@@ -2294,9 +2350,11 @@
         ctx.restore();
       }
 
-      // Warm overhead workshop pendant lamp light pools
+      // Warm breathing overhead workshop pendant lamp light pools
       if (fxEnabled) {
         ctx.save();
+        const breath = 0.88 + 0.12 * Math.sin(timeSec * 1.4);
+        ctx.globalAlpha = breath;
         for (let i = 0; i < this.lamps.length; i++) {
           const l = this.lamps[i];
           const grad = ctx.createRadialGradient(l.x, l.y, 12, l.x, l.y, l.r);
@@ -2608,14 +2666,22 @@
       ctx.lineTo(8, hw - 6);
       ctx.stroke();
 
-      // Headlights & Taillights
+      // Headlights & responsive brake taillights
       ctx.fillStyle = '#fff0c9';
       ctx.fillRect(hl - 2.5, -hw + 3, 2.5, 5);
       ctx.fillRect(hl - 2.5, hw - 8, 2.5, 5);
 
-      ctx.fillStyle = '#e0523c';
-      ctx.fillRect(-hl, -hw + 3, 2.2, 5);
-      ctx.fillRect(-hl, hw - 8, 2.2, 5);
+      const brakeBright = this.isPlayer && this.drifting;
+      if (fxEnabled && brakeBright) {
+        ctx.fillStyle = 'rgba(255, 92, 62, 0.36)';
+        ctx.beginPath();
+        ctx.arc(-hl - 2, -hw + 5.5, 9, 0, Math.PI * 2);
+        ctx.arc(-hl - 2, hw - 5.5, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = brakeBright ? '#ff7c61' : '#e0523c';
+      ctx.fillRect(-hl, -hw + 3, 2.4, 5);
+      ctx.fillRect(-hl, hw - 8, 2.4, 5);
 
       ctx.restore();
     }
@@ -5038,6 +5104,7 @@
       const racing = this.state === 'racing' || this.state === 'paused' || this.state === 'finished' || this.state === 'victory';
       const envState = {
         racing,
+        finishReady: racing && this.checkpointsCleared >= 3,
         fxEnabled: this.settings.fxEnabled,
         speedRatio: racing
           ? clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1)
@@ -5164,6 +5231,11 @@
 
       ctx.restore();
 
+      // Screen-space subtle peripheral speed lines when racing fast
+      if (this.settings.fxEnabled && racing && Math.abs(this.playerCar.speed) > 310) {
+        this.renderSpeedLines(ctx, w, h, clamp((Math.abs(this.playerCar.speed) - 310) / 220, 0, 1));
+      }
+
       // Screen-space victory confetti celebration
       if (this.state === 'victory' && this.confetti.length) {
         ctx.save();
@@ -5187,6 +5259,26 @@
           this.renderOscilloscope(ctx, w, h);
         }
       }
+    }
+
+    renderSpeedLines(ctx, w, h, intensity) {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const count = 12;
+      ctx.save();
+      ctx.strokeStyle = this.activeTrack.voltageColor;
+      ctx.globalAlpha = intensity * 0.16;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + Math.sin(this.elapsed * 3.5 + i) * 0.14;
+        const rStart = Math.max(w, h) * 0.36;
+        const rEnd = rStart + 60 + ((this.elapsed * 240 + i * 73) % 90);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rStart, cy + Math.sin(ang) * rStart * 0.65);
+        ctx.lineTo(cx + Math.cos(ang) * rEnd, cy + Math.sin(ang) * rEnd * 0.65);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     renderCarTrail(ctx, car, color) {
