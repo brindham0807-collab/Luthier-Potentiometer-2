@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 3 BUILD
+          CHASSIS G0554 &middot; PHASE 4 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v0.3.0 &middot; Phase 3 Environment</span>
+            <span class="version-tag">v0.4.0 &middot; Phase 4 Twin-Motor</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -235,12 +235,115 @@
       </div>
 
       <div class="hud-bottom">
-        <div class="hud-controls-hint hud-hide-sm">
-          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows Drive</span>
+        <div class="hud-controls-hint hud-hide-md">
+          <span><kbd>W</kbd>/<kbd>&uarr;</kbd> Drive</span>
+          <span><kbd>A</kbd><kbd>D</kbd> Pot Slider</span>
+          <span><kbd>C</kbd> 50/50</span>
           <span><kbd>Space</kbd> Drift</span>
-          <span><kbd>R</kbd> Reset</span>
-          <span><kbd>Esc</kbd> Pause</span>
         </div>
+
+        <!-- =================================================================
+             PHASE 4: TWIN-MOTOR SOUNDBOARD-FRET POTENTIOMETER CONSOLE
+             ================================================================= -->
+        <section id="pot-console" class="pot-console" data-balance="optimal" aria-label="Twin Motor Potentiometer Control">
+          <!-- Left Motor Module -->
+          <div id="motor-left-card" class="motor-card">
+            <div class="motor-card-top">
+              <div class="motor-rotor-wrap" aria-hidden="true">
+                <svg viewBox="0 0 44 44" class="motor-rotor-svg">
+                  <circle cx="22" cy="22" r="19" fill="#18120e" stroke="rgba(216,155,60,0.45)" stroke-width="2"/>
+                  <g id="motor-left-rotor" transform="rotate(0 22 22)">
+                    <rect x="20" y="6" width="4" height="12" rx="1.5" fill="#d89b3c"/>
+                    <rect x="20" y="26" width="4" height="12" rx="1.5" fill="#c86d3b"/>
+                    <rect x="6" y="20" width="12" height="4" rx="1.5" fill="#c86d3b"/>
+                    <rect x="26" y="20" width="12" height="4" rx="1.5" fill="#d89b3c"/>
+                  </g>
+                  <circle cx="22" cy="22" r="4.5" fill="#f4c872"/>
+                </svg>
+              </div>
+              <div class="motor-metrics">
+                <span class="motor-tag">LEFT MOTOR</span>
+                <span id="motor-left-volt" class="motor-volt mono">6.0 V</span>
+                <span id="motor-left-pct" class="motor-pct mono">50%</span>
+              </div>
+            </div>
+            <div class="motor-bar-row">
+              <div class="mini-meter" aria-hidden="true">
+                <div id="motor-left-vbar" class="mini-meter-fill volt-fill" style="width: 50%"></div>
+              </div>
+              <div class="mini-meter" aria-hidden="true">
+                <div id="motor-left-rpmbar" class="mini-meter-fill rpm-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <span id="motor-left-rpm" class="motor-rpm mono">0 RPM</span>
+          </div>
+
+          <!-- Central Soundboard-Fret Potentiometer Slider -->
+          <div class="pot-center">
+            <div class="pot-center-header">
+              <button id="btn-pot-mode" type="button" class="pot-chip-btn" title="Toggle Hold vs Auto-Center mode">MODE: HOLD</button>
+              <span id="pot-balance-badge" class="balance-badge">BALANCED &middot; 100%</span>
+              <button id="btn-pot-center" type="button" class="pot-chip-btn pot-chip-accent" title="Center Voltage 50/50 (C)">50/50</button>
+            </div>
+
+            <!-- Rosewood Soundboard Fretboard Track -->
+            <div id="pot-fret-track" class="pot-fret-track">
+              <div class="fret-inlays" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+                <span class="fret-center-mark"></span>
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <div id="pot-split-left" class="pot-split-fill left-side" aria-hidden="true"></div>
+              <div id="pot-split-right" class="pot-split-fill right-side" aria-hidden="true"></div>
+              <input id="pot-slider"
+                     type="range"
+                     min="-100"
+                     max="100"
+                     step="1"
+                     value="0"
+                     class="fret-slider-input"
+                     aria-label="Potentiometer voltage distribution slider">
+            </div>
+
+            <div class="pot-center-footer mono">
+              <span>L-VOLT</span>
+              <span id="pot-pos-readout">CTR &middot; 0</span>
+              <span>R-VOLT</span>
+            </div>
+          </div>
+
+          <!-- Right Motor Module -->
+          <div id="motor-right-card" class="motor-card motor-card-right">
+            <div class="motor-card-top">
+              <div class="motor-metrics align-right">
+                <span class="motor-tag">RIGHT MOTOR</span>
+                <span id="motor-right-volt" class="motor-volt mono">6.0 V</span>
+                <span id="motor-right-pct" class="motor-pct mono">50%</span>
+              </div>
+              <div class="motor-rotor-wrap" aria-hidden="true">
+                <svg viewBox="0 0 44 44" class="motor-rotor-svg">
+                  <circle cx="22" cy="22" r="19" fill="#18120e" stroke="rgba(216,155,60,0.45)" stroke-width="2"/>
+                  <g id="motor-right-rotor" transform="rotate(0 22 22)">
+                    <rect x="20" y="6" width="4" height="12" rx="1.5" fill="#d89b3c"/>
+                    <rect x="20" y="26" width="4" height="12" rx="1.5" fill="#4fb08d"/>
+                    <rect x="6" y="20" width="12" height="4" rx="1.5" fill="#4fb08d"/>
+                    <rect x="26" y="20" width="12" height="4" rx="1.5" fill="#d89b3c"/>
+                  </g>
+                  <circle cx="22" cy="22" r="4.5" fill="#f4c872"/>
+                </svg>
+              </div>
+            </div>
+            <div class="motor-bar-row">
+              <div class="mini-meter" aria-hidden="true">
+                <div id="motor-right-vbar" class="mini-meter-fill volt-fill" style="width: 50%"></div>
+              </div>
+              <div class="mini-meter" aria-hidden="true">
+                <div id="motor-right-rpmbar" class="mini-meter-fill rpm-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <span id="motor-right-rpm" class="motor-rpm mono">0 RPM</span>
+          </div>
+        </section>
 
         <div class="hud-speedo" aria-label="Speedometer">
           <svg viewBox="0 0 120 120" class="hud-speedo-svg" aria-hidden="true">
@@ -428,7 +531,11 @@
           </div>
           <div class="control-item">
             <div class="keycap-group"><kbd>A</kbd><kbd>D</kbd></div>
-            <span>Steer Left / Right</span>
+            <span>Slide Pot Left / Right</span>
+          </div>
+          <div class="control-item">
+            <div class="keycap-group"><kbd>C</kbd></div>
+            <span>Balance Voltage 50/50</span>
           </div>
           <div class="control-item">
             <div class="keycap-group"><kbd>Space</kbd></div>
@@ -445,7 +552,7 @@
         </div>
 
         <div class="modal-note-box">
-          <strong>Tip:</strong> Click <strong>START GAME</strong> to jump straight into <strong>Level 1 (Rosewood Oval)</strong>, or open <strong>LEVEL SELECTION</strong> to preview and launch any of the 3 circuits.
+          <strong>Twin-Motor Voltage Rule:</strong> Total bus supply is <strong>12.0 V</strong>. Drag the soundboard-fret potentiometer slider (or press <strong>A/D</strong> &amp; <strong>C</strong>) to shift voltage between the Left and Right Motors. Keep voltage balanced near <strong>50/50</strong> on straights for <strong>100%</strong> speed &amp; smoothness — extreme imbalance cuts motor efficiency!
         </div>
 
         <div class="modal-footer">

@@ -1401,6 +1401,341 @@ kbd {
   margin-right: 3px;
 }
 
+/* ==========================================================================
+   PHASE 4: TWIN-MOTOR SOUNDBOARD-FRET POTENTIOMETER CONSOLE
+   ========================================================================== */
+
+.pot-console {
+  pointer-events: auto;
+  flex: 0 1 610px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 142px minmax(180px, 1fr) 142px;
+  align-items: stretch;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(170deg, rgba(24, 17, 12, 0.94), rgba(13, 9, 7, 0.95));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(244, 200, 114, 0.36);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(244, 200, 114, 0.16);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.pot-console[data-balance="optimal"] {
+  border-color: rgba(79, 176, 141, 0.56);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 22px rgba(79, 176, 141, 0.16);
+}
+
+.pot-console[data-balance="tilted"] {
+  border-color: rgba(244, 200, 114, 0.62);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 22px rgba(216, 155, 60, 0.22);
+}
+
+.pot-console[data-balance="overload"] {
+  border-color: rgba(226, 98, 64, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), 0 0 26px rgba(226, 98, 64, 0.34);
+}
+
+.pot-console.is-pulsing {
+  transform: scale(1.012);
+}
+
+.motor-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 9, 6, 0.68);
+  border: 1px solid rgba(216, 155, 60, 0.2);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.motor-card.is-surging {
+  border-color: rgba(244, 200, 114, 0.72);
+  box-shadow: inset 0 0 16px rgba(244, 200, 114, 0.16);
+}
+
+.motor-card.is-overloaded {
+  border-color: rgba(232, 96, 62, 0.85);
+  box-shadow: inset 0 0 18px rgba(232, 96, 62, 0.26);
+}
+
+.motor-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.motor-card-right .motor-card-top {
+  justify-content: flex-end;
+}
+
+.motor-rotor-wrap {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.motor-rotor-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.motor-metrics {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.08;
+  min-width: 0;
+}
+
+.motor-metrics.align-right {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.motor-tag {
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.12em;
+  color: var(--ivory-subtle);
+}
+
+.motor-volt {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+.motor-pct {
+  font-size: 0.62rem;
+  color: var(--ivory-muted);
+}
+
+.motor-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mini-meter {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.mini-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 80ms linear;
+}
+
+.mini-meter-fill.volt-fill {
+  background: linear-gradient(90deg, var(--copper), var(--brass-bright));
+}
+
+.mini-meter-fill.rpm-fill {
+  background: linear-gradient(90deg, #3c9b78, #78ecc2);
+}
+
+.motor-rpm {
+  font-size: 0.58rem;
+  color: var(--patina);
+  letter-spacing: 0.04em;
+}
+
+.motor-card-right .motor-rpm {
+  text-align: right;
+}
+
+/* Central Soundboard-Fret Potentiometer Slider */
+.pot-center {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pot-center-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pot-chip-btn {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(42, 30, 20, 0.85);
+  border: 1px solid rgba(216, 155, 60, 0.34);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ivory-muted);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.pot-chip-btn:hover {
+  background: rgba(74, 52, 32, 0.94);
+  border-color: var(--brass-bright);
+  color: var(--ivory);
+}
+
+.pot-chip-accent {
+  border-color: rgba(79, 176, 141, 0.48);
+  color: #8be8c5;
+}
+
+.balance-badge {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--patina);
+  white-space: nowrap;
+}
+
+.pot-console[data-balance="tilted"] .balance-badge {
+  color: var(--brass-bright);
+}
+
+.pot-console[data-balance="overload"] .balance-badge {
+  color: #ff8d6b;
+}
+
+/* Rosewood Soundboard Fret Track */
+.pot-fret-track {
+  position: relative;
+  height: 30px;
+  border-radius: 7px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 224, 178, 0.03) 0px,
+      rgba(255, 224, 178, 0.03) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(180deg, #3c2214 0%, #24140b 52%, #190d07 100%);
+  border: 1.5px solid rgba(216, 155, 60, 0.48);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.fret-inlays {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-evenly;
+  pointer-events: none;
+}
+
+.fret-inlays span {
+  width: 2px;
+  background: linear-gradient(180deg, rgba(244, 200, 114, 0.48), rgba(140, 96, 36, 0.25), rgba(244, 200, 114, 0.48));
+}
+
+.fret-inlays .fret-center-mark {
+  width: 3px;
+  background: var(--patina);
+  box-shadow: 0 0 8px rgba(79, 176, 141, 0.75);
+}
+
+/* Dynamic Split Voltage Fill Bars from Center */
+.pot-split-fill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 0%;
+  pointer-events: none;
+  opacity: 0.52;
+  transition: width 60ms linear, background var(--transition-fast);
+}
+
+.pot-split-fill.left-side {
+  right: 50%;
+  background: linear-gradient(270deg, rgba(79, 176, 141, 0.6), rgba(244, 200, 114, 0.9));
+  border-radius: 4px 0 0 4px;
+}
+
+.pot-split-fill.right-side {
+  left: 50%;
+  background: linear-gradient(90deg, rgba(79, 176, 141, 0.6), rgba(244, 200, 114, 0.9));
+  border-radius: 0 4px 4px 0;
+}
+
+.pot-console[data-balance="overload"] .pot-split-fill {
+  background: linear-gradient(90deg, #ff8d6b, #d84b36);
+}
+
+/* Native accessible range slider styled as brass potentiometer thumb */
+.fret-slider-input {
+  position: relative;
+  z-index: 2;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.fret-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 26px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, #6e4816 0%, #f5d287 40%, #fff0cf 50%, #c98e35 62%, #5d3b12 100%);
+  border: 1.5px solid #1a120b;
+  box-shadow: 0 0 12px rgba(244, 200, 114, 0.72), 0 3px 8px rgba(0, 0, 0, 0.65);
+  transition: transform 90ms ease, box-shadow 120ms ease;
+}
+
+.fret-slider-input::-webkit-slider-thumb:hover,
+.fret-slider-input:active::-webkit-slider-thumb {
+  transform: scale(1.08);
+  box-shadow: 0 0 18px rgba(244, 200, 114, 0.95), 0 4px 10px rgba(0, 0, 0, 0.75);
+}
+
+.fret-slider-input::-moz-range-thumb {
+  width: 24px;
+  height: 26px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, #6e4816 0%, #f5d287 40%, #fff0cf 50%, #c98e35 62%, #5d3b12 100%);
+  border: 1.5px solid #1a120b;
+  box-shadow: 0 0 12px rgba(244, 200, 114, 0.72), 0 3px 8px rgba(0, 0, 0, 0.65);
+}
+
+.pot-center-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.56rem;
+  color: var(--ivory-subtle);
+  letter-spacing: 0.08em;
+}
+
+#pot-pos-readout {
+  color: var(--brass-bright);
+  font-weight: 700;
+}
+
 /* Analog Speedometer Dial */
 .hud-speedo {
   position: relative;
@@ -1490,16 +1825,16 @@ kbd {
   color: var(--patina);
 }
 
-/* Toast Notification */
+/* Toast Notification (positioned beneath top HUD so potentiometer console stays clear) */
 .toast {
   position: fixed;
-  bottom: 24px;
+  top: 72px;
   left: 50%;
-  transform: translate(-50%, 16px);
+  transform: translate(-50%, -12px);
   z-index: 60;
   padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(24, 17, 12, 0.94);
+  background: rgba(20, 14, 10, 0.94);
   border: 1px solid var(--border-brass);
   color: var(--brass-bright);
   font-family: var(--font-mono);
@@ -1519,6 +1854,17 @@ kbd {
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
+
+@media (max-width: 1120px) {
+  .hud-hide-md {
+    display: none;
+  }
+
+  .hud-bottom {
+    justify-content: center;
+    gap: 10px;
+  }
+}
 
 @media (max-width: 900px) {
   #main-menu {
@@ -1541,6 +1887,16 @@ kbd {
   .track-minimap {
     height: 96px;
   }
+
+  .pot-console {
+    grid-template-columns: 108px minmax(150px, 1fr) 108px;
+    padding: 7px 8px;
+    gap: 7px;
+  }
+
+  .motor-rotor-wrap {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1553,8 +1909,7 @@ kbd {
   }
 
   .hud-speedo {
-    width: 92px;
-    height: 92px;
+    display: none;
   }
 
   .hud-stat-box {
@@ -1568,7 +1923,16 @@ kbd {
 
   .hud-bottom {
     margin-bottom: 66px;
-    justify-content: flex-end;
+    justify-content: center;
+  }
+
+  .pot-console {
+    width: 100%;
+    grid-template-columns: 82px minmax(130px, 1fr) 82px;
+  }
+
+  .motor-tag {
+    display: none;
   }
 }
 
