@@ -3910,25 +3910,61 @@
             this.triggerComboBreak('voltage surge');
           }
         } else if (ob.type === 'narrow') {
-          // ALWAYS resolve solid OBB collisions on BOTH top & bottom mahogany clamps!
+          // ALWAYS keep car inside the open center corridor between the two mahogany clamps!
+          // (Never eject outward behind a clamp into the outer guard rail.)
           const gapHalf = tw * ob.gapRatio * 0.5;
-          const wallDepth = Math.max(14, hw - gapHalf);
           const halfLen = 42;
-          const halfWall = (wallDepth + 4) * 0.5;
-          const topHit = this.resolveLocalRectCollision(car, ob, 0, -hw - 4 + halfWall, halfLen, halfWall, 0.25);
-          const botHit = this.resolveLocalRectCollision(car, ob, 0, gapHalf + halfWall, halfLen, halfWall, 0.25);
-          const hit = topHit || botHit;
-          if (hit && ob.cooldown <= 0) {
-            ob.cooldown = 0.38;
-            ob.passAwarded = true;
-            car.hitFlashTimer = 0.16;
-            this.motors.stability = Math.max(0.25, this.motors.stability - 0.1);
-            this.camShake = Math.max(this.camShake, 4.5);
-            this.spawnImpactRing(hit.x, hit.y, '#ff9d66', 40);
-            this.spawnSparkBurst(hit.x, hit.y, 6, '#ff9d66');
-            this.spawnFloatingText(car.x, car.y, 'SCRAPE!', '#ff9d66');
-            this.audio.collisionBump(0.45);
-            this.triggerComboBreak('clamp scrape');
+          const safeHalf = Math.max(18, gapHalf - r);
+          if (Math.abs(lx) < halfLen + r && Math.abs(ly) > safeHalf) {
+            const sideSign = ly >= 0 ? 1 : -1;
+            let hitX = car.x;
+            let hitY = car.y;
+            let intensity = 0.45;
+
+            if (Math.abs(lx) >= halfLen) {
+              // Hitting the front/rear edge of a clamp — push cleanly longitudinally outside
+              const xSign = lx >= 0 ? 1 : -1;
+              const penX = (halfLen + r) - Math.abs(lx);
+              car.x += ob.tx * xSign * penX;
+              car.y += ob.ty * xSign * penX;
+              const vn = car.vx * ob.tx * xSign + car.vy * ob.ty * xSign;
+              if (vn < 0) {
+                car.vx -= 1.25 * vn * ob.tx * xSign;
+                car.vy -= 1.25 * vn * ob.ty * xSign;
+                car.speed *= 0.78;
+                intensity = clamp(Math.abs(vn) / 240, 0.35, 1);
+              }
+              hitX = ob.x + xSign * halfLen * ob.tx + sideSign * Math.abs(ly) * ob.nx;
+              hitY = ob.y + xSign * halfLen * ob.ty + sideSign * Math.abs(ly) * ob.ny;
+            } else {
+              // Scraping inside the narrow corridor — push strictly INWARD toward centerline!
+              const penY = Math.abs(ly) - safeHalf;
+              car.x -= ob.nx * sideSign * penY;
+              car.y -= ob.ny * sideSign * penY;
+              const vn = car.vx * ob.nx * (-sideSign) + car.vy * ob.ny * (-sideSign);
+              if (vn < 0) {
+                car.vx -= 1.25 * vn * ob.nx * (-sideSign);
+                car.vy -= 1.25 * vn * ob.ny * (-sideSign);
+              }
+              car.vx *= 0.90;
+              car.vy *= 0.90;
+              car.speed = car.vx * Math.cos(car.angle) + car.vy * Math.sin(car.angle);
+              hitX = ob.x + lx * ob.tx + sideSign * gapHalf * ob.nx;
+              hitY = ob.y + lx * ob.ty + sideSign * gapHalf * ob.ny;
+            }
+
+            if (ob.cooldown <= 0) {
+              ob.cooldown = 0.38;
+              ob.passAwarded = true;
+              car.hitFlashTimer = 0.16;
+              this.motors.stability = Math.max(0.25, this.motors.stability - 0.1);
+              this.camShake = Math.max(this.camShake, 4.5);
+              this.spawnImpactRing(hitX, hitY, '#ff9d66', 40);
+              this.spawnSparkBurst(hitX, hitY, 6, '#ff9d66');
+              this.spawnFloatingText(car.x, car.y, 'SCRAPE!', '#ff9d66');
+              this.audio.collisionBump(Math.max(0.45, intensity));
+              this.triggerComboBreak('clamp scrape');
+            }
           }
         }
 
@@ -4740,9 +4776,10 @@
         });
       }
 
-      // Keyboard controls
+      // Keyboard controls + blur safety so keys never stick after Alt-Tab
       window.addEventListener('keydown', (e) => this.handleKeyDown(e));
       window.addEventListener('keyup', (e) => this.handleKeyUp(e));
+      window.addEventListener('blur', () => this.clearInputs());
 
       // Mobile touch controls
       this.bindTouchButton(this.dom.touchLeft, 'left');
@@ -4825,6 +4862,11 @@
             }
           }
           this.updateMotorConsoleUI();
+        });
+
+        this.dom.potSlider.addEventListener('change', (e) => {
+          // Release focus after dragging so Arrow keys never double-step during racing
+          if (this.state === 'racing') e.target.blur();
         });
 
         this.dom.potSlider.addEventListener('dblclick', () => {
