@@ -5868,44 +5868,6 @@
       ctx.stroke();
       ctx.restore();
     }
-
-    renderBackgroundGrid(ctx) {
-      const b = this.activeTrack.bounds;
-      const step = 120;
-      const minX = Math.floor((b.minX - 900) / step) * step;
-      const maxX = Math.ceil((b.maxX + 900) / step) * step;
-      const minY = Math.floor((b.minY - 700) / step) * step;
-      const maxY = Math.ceil((b.maxY + 700) / step) * step;
-
-      ctx.save();
-      ctx.strokeStyle = 'rgba(216, 155, 60, 0.055)';
-      ctx.lineWidth = 1;
-
-      ctx.beginPath();
-      for (let x = minX; x <= maxX; x += step) {
-        ctx.moveTo(x, minY);
-        ctx.lineTo(x, maxY);
-      }
-      for (let y = minY; y <= maxY; y += step) {
-        ctx.moveTo(minX, y);
-        ctx.lineTo(maxX, y);
-      }
-      ctx.stroke();
-
-      // Subtle crosshair ticks at intersections
-      ctx.strokeStyle = 'rgba(244, 200, 114, 0.09)';
-      ctx.beginPath();
-      for (let x = minX; x <= maxX; x += step * 2) {
-        for (let y = minY; y <= maxY; y += step * 2) {
-          ctx.moveTo(x - 6, y);
-          ctx.lineTo(x + 6, y);
-          ctx.moveTo(x, y - 6);
-          ctx.lineTo(x, y + 6);
-        }
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
   }
 
   /* ------------------------------------------------------------------------
