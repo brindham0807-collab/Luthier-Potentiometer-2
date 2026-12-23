@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 7 BUILD
+          CHASSIS G0554 &middot; PHASE 8 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v0.7.0 &middot; Phase 7 Obstacles</span>
+            <span class="version-tag">v0.8.0 &middot; Phase 8 Countdown &amp; Combo</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -245,6 +245,30 @@
           <div id="hud-hazard-alert" class="hazard-alert mono is-hidden" role="status" aria-live="polite" data-kind="wire">
             <span id="hud-hazard-icon" aria-hidden="true">&#9888;</span>
             <span id="hud-hazard-text">HAZARD AHEAD</span>
+          </div>
+        </div>
+
+        <!-- Phase 8: Prominent Countdown Timer & Combo Capsule -->
+        <div class="hud-center-cluster">
+          <div id="hud-countdown-box" class="countdown-box" data-urgency="normal" aria-label="Time remaining">
+            <span class="hud-label">TIME LEFT</span>
+            <div class="countdown-row">
+              <span id="hud-countdown" class="countdown-num mono">60.0s</span>
+              <span id="countdown-bonus-pop" class="bonus-pop mono" aria-hidden="true">+2.0s</span>
+            </div>
+          </div>
+
+          <div id="hud-combo-box" class="combo-box" data-tier="1" aria-label="Score and combo">
+            <div class="combo-top">
+              <span id="hud-score" class="score-num mono">0</span>
+              <span id="hud-combo-mult" class="combo-mult mono">1&times;</span>
+            </div>
+            <div class="combo-sub-row">
+              <span id="hud-combo-label" class="combo-label mono">COMBO 0</span>
+            </div>
+            <div class="combo-meter" aria-hidden="true">
+              <div id="hud-combo-fill" class="combo-meter-fill" style="width: 0%"></div>
+            </div>
           </div>
         </div>
 
@@ -617,16 +641,20 @@
             <span id="finish-pos" class="finish-stat-val">1ST</span>
           </div>
           <div class="finish-stat">
-            <span class="hud-label">TOTAL TIME</span>
-            <span id="finish-time" class="finish-stat-val mono">00:00.00</span>
+            <span class="hud-label">FINAL SCORE</span>
+            <span id="finish-score" class="finish-stat-val mono">0</span>
+          </div>
+          <div class="finish-stat">
+            <span class="hud-label">MAX COMBO</span>
+            <span id="finish-combo" class="finish-stat-val mono">0</span>
           </div>
           <div class="finish-stat">
             <span class="hud-label">BEST LAP</span>
             <span id="finish-best" class="finish-stat-val mono">--:--.--</span>
           </div>
-          <div class="finish-stat">
-            <span class="hud-label">AVG BALANCE</span>
-            <span id="finish-balance" class="finish-stat-val mono">100%</span>
+          <div class="finish-stat finish-stat-wide">
+            <span class="hud-label">AVG BALANCE / TIME</span>
+            <span id="finish-balance-time" class="finish-stat-val mono">100% &middot; 00:00.00</span>
           </div>
         </div>
         <div class="pause-actions">

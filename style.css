@@ -1425,6 +1425,204 @@ kbd {
   color: var(--brass-bright);
 }
 
+.finish-stat-wide {
+  grid-column: span 2;
+}
+
+/* ==========================================================================
+   PHASE 8: PROMINENT COUNTDOWN TIMER & COMBO SYSTEM HUD
+   ========================================================================== */
+
+.hud-center-cluster {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.countdown-box,
+.combo-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 13px;
+  border-radius: var(--radius-sm);
+  background: rgba(14, 10, 7, 0.9);
+  border: 1px solid rgba(244, 200, 114, 0.42);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  min-width: 112px;
+}
+
+.countdown-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.countdown-num {
+  font-size: 1.24rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--ivory);
+  letter-spacing: 0.03em;
+}
+
+.countdown-box[data-urgency="normal"] {
+  border-color: rgba(79, 176, 141, 0.56);
+}
+
+.countdown-box[data-urgency="normal"] .countdown-num {
+  color: #8bf0ca;
+}
+
+.countdown-box[data-urgency="warn"] {
+  border-color: rgba(244, 200, 114, 0.72);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 18px rgba(216, 155, 60, 0.25);
+}
+
+.countdown-box[data-urgency="warn"] .countdown-num {
+  color: var(--brass-bright);
+}
+
+.countdown-box[data-urgency="critical"] {
+  border-color: rgba(255, 102, 74, 0.9);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 24px rgba(255, 92, 64, 0.44);
+  animation: urgentPulse 0.7s ease-in-out infinite;
+}
+
+.countdown-box[data-urgency="critical"] .countdown-num {
+  color: #ff9c7d;
+}
+
+@keyframes urgentPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+.bonus-pop {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #8bf0ca;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 320ms ease;
+}
+
+.bonus-pop.is-visible {
+  opacity: 1;
+  transform: translateY(-4px);
+}
+
+/* Combo & Score Box */
+.combo-box {
+  min-width: 126px;
+  gap: 2px;
+  border-color: rgba(216, 155, 60, 0.36);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.combo-box[data-tier="2"] {
+  border-color: rgba(79, 176, 141, 0.7);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 16px rgba(79, 176, 141, 0.22);
+}
+
+.combo-box[data-tier="3"] {
+  border-color: rgba(244, 200, 114, 0.78);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 20px rgba(244, 200, 114, 0.28);
+}
+
+.combo-box[data-tier="4"],
+.combo-box[data-tier="5"] {
+  border-color: rgba(218, 138, 255, 0.85);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52), 0 0 24px rgba(218, 138, 255, 0.38);
+}
+
+.combo-box.is-popping {
+  animation: comboPop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.combo-box.is-broken {
+  border-color: rgba(255, 96, 68, 0.92);
+  box-shadow: 0 0 22px rgba(255, 96, 68, 0.42);
+  animation: comboShake 280ms ease;
+}
+
+@keyframes comboPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes comboShake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-5px); }
+  55% { transform: translateX(5px); }
+  80% { transform: translateX(-2px); }
+}
+
+.combo-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.score-num {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--ivory);
+}
+
+.combo-mult {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(216, 155, 60, 0.2);
+  color: var(--brass-bright);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.combo-box[data-tier="2"] .combo-mult { background: rgba(79, 176, 141, 0.24); color: #8bf0ca; }
+.combo-box[data-tier="4"] .combo-mult,
+.combo-box[data-tier="5"] .combo-mult { background: rgba(218, 138, 255, 0.24); color: #ecc2ff; }
+
+.combo-sub-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.combo-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  color: var(--ivory-muted);
+}
+
+.combo-box.is-broken .combo-label {
+  color: #ff9c7d;
+}
+
+.combo-meter {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.combo-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--patina), var(--brass-bright));
+  transition: width 80ms linear;
+}
+
 .hud-cluster,
 .hud-actions {
   display: flex;
@@ -2194,6 +2392,14 @@ kbd {
 }
 
 @media (max-width: 900px) {
+  .hud-center-cluster {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .hud-top {
+    flex-wrap: wrap;
+  }
   #main-menu {
     justify-content: center;
     background: rgba(12, 9, 6, 0.45);

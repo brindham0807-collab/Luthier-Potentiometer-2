@@ -15,6 +15,18 @@
   const SPEEDO_ARC_LENGTH = 198.0;  // 270° arc at r=42
   const BUS_VOLTAGE = 12.0;         // Total dual-motor supply voltage
   const MAX_MOTOR_RPM = 6800;       // Peak per-motor shaft speed
+  const MAX_TIME_CAP = 99.9;        // Safe HUD display ceiling
+  const LEVEL_START_TIME = Object.freeze({
+    rosewood: 60.0,
+    spruce: 55.0,
+    brass: 50.0
+  });
+  const VALID_TIME_EVENTS = Object.freeze({
+    balanced_streak: true,
+    clean_pass: true,
+    tension_resolve: true,
+    lap_complete: true
+  });
 
   const DEFAULT_SETTINGS = Object.freeze({
     audioEnabled: true,
@@ -316,6 +328,86 @@
       this.playTone(196.0, 0.24, 'sawtooth', 0.09);
       this.playTone(207.65, 0.26, 'sawtooth', 0.08); // Low dissonant twang
     }
+
+    comboUp(mult) {
+      const base = 440 + clamp(mult - 1, 0, 4) * 75;
+      this.playTone(base, 0.09, 'triangle', 0.07);
+      window.setTimeout(() => this.playTone(base * 1.25, 0.11, 'sine', 0.06), 45);
+    }
+
+    comboBreak() {
+      this.playTone(240, 0.16, 'sawtooth', 0.08);
+      window.setTimeout(() => this.playTone(160, 0.18, 'triangle', 0.07), 70);
+    }
+
+    countdownTick() {
+      this.playTone(760, 0.045, 'sine', 0.05);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     PHASE 8: COMBO & SCORE SYSTEM
+     ------------------------------------------------------------------------ */
+  class ComboSystem {
+    constructor() {
+      this.score = 0;
+      this.combo = 0;
+      this.maxCombo = 0;
+      this.multiplier = 1;
+      this.balanceCharge = 0;     // 0..1 progress to next balanced combo step
+      this.balancedSteps = 0;     // counts balanced streak completions
+      this.overloadTimer = 0;     // continuous seconds in overload
+      this.popTimer = 0;
+      this.breakTimer = 0;
+    }
+
+    reset() {
+      this.score = 0;
+      this.combo = 0;
+      this.maxCombo = 0;
+      this.multiplier = 1;
+      this.balanceCharge = 0;
+      this.balancedSteps = 0;
+      this.overloadTimer = 0;
+      this.popTimer = 0;
+      this.breakTimer = 0;
+    }
+
+    computeMultiplier() {
+      if (this.combo >= 12) return 5;
+      if (this.combo >= 8) return 4;
+      if (this.combo >= 5) return 3;
+      if (this.combo >= 2) return 2;
+      return 1;
+    }
+
+    addCombo(steps, basePoints) {
+      this.combo += Math.max(1, steps || 1);
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+      this.multiplier = this.computeMultiplier();
+      const gained = Math.round((basePoints || 100) * this.multiplier);
+      this.score += gained;
+      this.popTimer = 0.28;
+      this.breakTimer = 0;
+      return { gained, combo: this.combo, multiplier: this.multiplier };
+    }
+
+    breakCombo() {
+      const hadCombo = this.combo > 0;
+      this.combo = 0;
+      this.multiplier = 1;
+      this.balanceCharge = 0;
+      this.overloadTimer = 0;
+      if (hadCombo) {
+        this.breakTimer = 0.55;
+      }
+      return hadCombo;
+    }
+
+    tickVisuals(dt) {
+      if (this.popTimer > 0) this.popTimer = Math.max(0, this.popTimer - dt);
+      if (this.breakTimer > 0) this.breakTimer = Math.max(0, this.breakTimer - dt);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -391,7 +483,9 @@
           warnAngle: warnSample.angle,
           phase: idx * 1.7,
           barrierOffset: 0,
-          cooldown: 0
+          cooldown: 0,
+          prevLx: null,
+          passAwarded: false
         };
       });
     }
@@ -399,6 +493,15 @@
     resetCooldowns() {
       for (let i = 0; i < this.obstacles.length; i++) {
         this.obstacles[i].cooldown = 0;
+        this.obstacles[i].prevLx = null;
+        this.obstacles[i].passAwarded = false;
+      }
+    }
+
+    resetLapPasses() {
+      for (let i = 0; i < this.obstacles.length; i++) {
+        this.obstacles[i].passAwarded = false;
+        this.obstacles[i].prevLx = null;
       }
     }
 
@@ -2395,6 +2498,10 @@
       this.raceProgress = 0;
       this.racePosition = 1;
       this.raceTimer = 0;
+      this.countdown = 60.0;
+      this.lastTickSec = 10;
+      this.bonusPopTimer = 0;
+      this.finishReason = 'completed'; // 'completed' | 'timeout'
       this.lapStartTime = 0;
       this.bestLap = Infinity;
       this.lastBumpSound = 0;
@@ -2402,14 +2509,16 @@
       this.flashTimer = 0;
       this.tensionChallenge = null; // Active rapid potentiometer repositioning challenge
 
-      // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks)
+      // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks, popups)
       this.skidMarks = [];
       this.particles = [];
+      this.floatingTexts = [];
       this.stringEnergy = 0;
       this.ambientMotes = this.createAmbientMotes(26);
 
-      // Entities & Phase 4 Twin-Motor Potentiometer System
+      // Entities & Phase 4–8 Systems
       this.motors = new TwinMotorSystem();
+      this.comboSys = new ComboSystem();
       this.demoCars = [
         new Vehicle({ bodyColor: '#c86d3b', stripeColor: '#f4c872', cruiseSpeed: 235, laneOffset: -26, distanceOnSpline: 0 }),
         new Vehicle({ bodyColor: '#2f6f5b', stripeColor: '#e8d7b6', cruiseSpeed: 215, laneOffset: 24, distanceOnSpline: 340 }),
@@ -2478,6 +2587,14 @@
         hudProgressFill: document.getElementById('hud-progress-fill'),
         hudProgressPct: document.getElementById('hud-progress-pct'),
         hudStabilityPill: document.getElementById('hud-stability-pill'),
+        hudCountdownBox: document.getElementById('hud-countdown-box'),
+        hudCountdown: document.getElementById('hud-countdown'),
+        countdownBonusPop: document.getElementById('countdown-bonus-pop'),
+        hudComboBox: document.getElementById('hud-combo-box'),
+        hudScore: document.getElementById('hud-score'),
+        hudComboMult: document.getElementById('hud-combo-mult'),
+        hudComboLabel: document.getElementById('hud-combo-label'),
+        hudComboFill: document.getElementById('hud-combo-fill'),
         hudHazardAlert: document.getElementById('hud-hazard-alert'),
         hudHazardIcon: document.getElementById('hud-hazard-icon'),
         hudHazardText: document.getElementById('hud-hazard-text'),
@@ -2502,10 +2619,13 @@
 
         // Phase 6 Race Finish Overlay
         modalFinish: document.getElementById('modal-finish'),
+        finishKicker: document.getElementById('finish-kicker'),
+        finishTitle: document.getElementById('modal-finish-title'),
         finishPos: document.getElementById('finish-pos'),
-        finishTime: document.getElementById('finish-time'),
+        finishScore: document.getElementById('finish-score'),
+        finishCombo: document.getElementById('finish-combo'),
         finishBest: document.getElementById('finish-best'),
-        finishBalance: document.getElementById('finish-balance'),
+        finishBalanceTime: document.getElementById('finish-balance-time'),
         btnFinishNext: document.getElementById('btn-finish-next'),
         btnFinishReplay: document.getElementById('btn-finish-replay'),
         btnFinishMenu: document.getElementById('btn-finish-menu'),
@@ -2734,7 +2854,9 @@
       this.pluckStrings(1.1);
       this.skidMarks.length = 0;
       this.particles.length = 0;
+      this.floatingTexts.length = 0;
       this.motors.reset();
+      this.comboSys.reset();
       this.activeTrack.obstacleSystem.resetCooldowns();
       this.tensionChallenge = null;
       this.setFlash('none');
@@ -2745,6 +2867,10 @@
       this.raceProgress = 0;
       this.racePosition = 3;
       this.raceTimer = 0;
+      this.countdown = LEVEL_START_TIME[this.activeTrack.id] || 60.0;
+      this.lastTickSec = 10;
+      this.bonusPopTimer = 0;
+      this.finishReason = 'completed';
       this.lapStartTime = 0;
       this.bestLap = Infinity;
       this.camShake = 0;
@@ -2856,7 +2982,8 @@
           this.playerCar.vx += Math.cos(this.playerCar.angle) * boost;
           this.playerCar.vy += Math.sin(this.playerCar.angle) * boost;
           this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 12, '#82edc5');
-          this.showToast('Harmonic resolved! +Speed surge');
+          this.awardComboEvent(2, 300, 'HARMONIC!', 4.0, 'tension_resolve');
+          this.showToast('Harmonic resolved! +4.0s & Speed surge');
           this.updateTensionUI();
           return;
         }
@@ -2876,7 +3003,7 @@
         this.motors.stability = Math.max(0.25, this.motors.stability - 0.26);
         this.motors.setPotPosition(clamp(this.motors.potPos + (Math.random() < 0.5 ? -0.5 : 0.5), -1, 1), false);
         this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 10, '#e6a8ff');
-        this.showToast('Dissonant snap! Speed & stability lost');
+        this.triggerComboBreak('dissonant snap');
       }
 
       this.updateTensionUI();
@@ -2931,6 +3058,7 @@
             const hitSide = ob.side < 0 ? (ly <= -4 && ly >= -hw) : (ly >= 4 && ly <= hw);
             if (hitSide) {
               ob.cooldown = 1.1;
+              ob.passAwarded = true;
               car.vx *= 0.66;
               car.vy *= 0.66;
               car.speed *= 0.66;
@@ -2940,13 +3068,14 @@
               this.setFlash('shock');
               this.spawnSparkBurst(car.x, car.y, 12, '#72e6bc');
               this.audio.electricZap();
-              this.showToast('Live wire shock!');
+              this.triggerComboBreak('live wire shock');
             }
           }
         } else if (ob.type === 'barrier') {
           const barHalf = tw * ob.widthRatio * 0.5;
           if (ob.cooldown <= 0 && Math.abs(lx) < 22 && Math.abs(ly - ob.barrierOffset) < barHalf + 11) {
             ob.cooldown = 0.65;
+            ob.passAwarded = true;
             const pushSign = lx >= 0 ? 1 : -1;
             car.x += ob.tx * pushSign * 18;
             car.y += ob.ty * pushSign * 18;
@@ -2957,17 +3086,19 @@
             this.camShake = Math.max(this.camShake, 8);
             this.spawnSparkBurst(car.x, car.y, 10, '#ffd27a');
             this.audio.collisionBump(0.85);
-            this.showToast('Barrier impact!');
+            this.triggerComboBreak('barrier hit');
           }
         } else if (ob.type === 'tension') {
           if (ob.cooldown <= 0 && Math.abs(lx) < 38 && Math.abs(ly) < hw) {
             ob.cooldown = 4.2;
+            ob.passAwarded = true;
             this.triggerTensionChallenge(ob);
           }
         } else if (ob.type === 'imbalance') {
           const rad = Math.min(46, hw * 0.66) + 12;
           if (ob.cooldown <= 0 && Math.hypot(lx, ly) < rad) {
             ob.cooldown = 1.6;
+            ob.passAwarded = true;
             const kick = ob.pullDir * ob.strength;
             this.motors.setPotPosition(clamp(this.motors.potPos + kick, -1, 1), false);
             this.motors.stability = Math.max(0.25, this.motors.stability - 0.15);
@@ -2975,11 +3106,12 @@
             this.setFlash('shock');
             this.spawnSparkBurst(car.x, car.y, 9, '#f4c872');
             this.audio.electricZap();
-            this.showToast('Voltage surge! Rebalance slider');
+            this.triggerComboBreak('voltage surge');
           }
         } else if (ob.type === 'narrow') {
           const gapHalf = tw * ob.gapRatio * 0.5 - 10;
           if (Math.abs(lx) < 42 && Math.abs(ly) > gapHalf) {
+            ob.passAwarded = true;
             const sign = ly > 0 ? 1 : -1;
             const corr = (Math.abs(ly) - gapHalf) * sign;
             car.x -= ob.nx * corr;
@@ -2993,23 +3125,112 @@
               this.camShake = Math.max(this.camShake, 4.5);
               this.spawnSparkBurst(car.x, car.y, 6, '#ff9d66');
               this.audio.collisionBump(0.45);
+              this.triggerComboBreak('clamp scrape');
             }
           }
         }
+
+        // Clean obstacle pass detection (strictly forward crossing without colliding!)
+        if (ob.type !== 'tension' && !ob.passAwarded && ob.prevLx !== null) {
+          if (ob.prevLx < 0 && lx >= 22 && Math.abs(ly) < hw && Math.abs(lx) < 95 && car.speed > 70) {
+            ob.passAwarded = true;
+            this.awardComboEvent(1, 150, 'CLEAN PASS', 1.5, 'clean_pass');
+          }
+        }
+        ob.prevLx = lx;
       }
     }
 
-    finishRace() {
-      this.audio.finishFanfare();
-      this.pluckStrings(1.3);
+    spawnFloatingText(x, y, text, color) {
+      this.floatingTexts.push({
+        x,
+        y: y - 22,
+        text,
+        color: color || '#8bf0ca',
+        life: 1.05,
+        maxLife: 1.05
+      });
+      if (this.floatingTexts.length > 14) {
+        this.floatingTexts.shift();
+      }
+    }
+
+    /**
+     * Strictly guarded countdown extender.
+     * The timer NEVER increases unless triggered by an explicit valid game event.
+     */
+    extendCountdown(seconds, eventKey) {
+      if (this.state !== 'racing') return false;
+      if (!VALID_TIME_EVENTS[eventKey]) return false;
+      if (!Number.isFinite(seconds) || seconds <= 0) return false;
+
+      const prev = this.countdown;
+      this.countdown = Math.min(MAX_TIME_CAP, this.countdown + seconds);
+      if (this.countdown > prev) {
+        this.bonusPopTimer = 1.15;
+        if (this.dom.countdownBonusPop) {
+          this.dom.countdownBonusPop.textContent = '+' + seconds.toFixed(1) + 's';
+          this.dom.countdownBonusPop.classList.add('is-visible');
+        }
+        return true;
+      }
+      return false;
+    }
+
+    awardComboEvent(steps, basePoints, label, timeBonus, timeEventKey) {
+      const res = this.comboSys.addCombo(steps, basePoints);
+      this.audio.comboUp(res.multiplier);
+      const timeAdded = timeBonus > 0 && timeEventKey
+        ? this.extendCountdown(timeBonus, timeEventKey)
+        : false;
+      const msg = label + ' +' + res.gained + (timeAdded ? '  +' + timeBonus.toFixed(1) + 's' : '');
+      const color = res.multiplier >= 4 ? '#ecc2ff' : (res.multiplier >= 3 ? '#f4c872' : '#8bf0ca');
+      this.spawnFloatingText(this.playerCar.x, this.playerCar.y, msg, color);
+      if (res.combo >= 3) {
+        this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 10, color);
+      }
+      return res;
+    }
+
+    triggerComboBreak(reason) {
+      const broke = this.comboSys.breakCombo();
+      this.motors.stability = Math.max(0.25, this.motors.stability - 0.08);
+      if (broke) {
+        this.audio.comboBreak();
+        this.spawnFloatingText(this.playerCar.x, this.playerCar.y, 'COMBO BROKEN!', '#ff8d6b');
+        this.showToast('Combo broken — ' + reason);
+      }
+    }
+
+    finishRace(reason) {
+      this.finishReason = reason || 'completed';
+      const isTimeout = this.finishReason === 'timeout';
+      if (isTimeout) {
+        this.audio.tensionFail();
+        this.setFlash('shock');
+      } else {
+        this.audio.finishFanfare();
+        this.pluckStrings(1.3);
+      }
+      if (this.dom.finishKicker) {
+        this.dom.finishKicker.textContent = isTimeout ? 'COUNTDOWN EXPIRED' : 'CHECKERED FLAG';
+      }
+      if (this.dom.finishTitle) {
+        this.dom.finishTitle.textContent = isTimeout ? 'TIME UP!' : 'RACE COMPLETE!';
+      }
       if (this.dom.finishPos) this.dom.finishPos.textContent = this.formatOrdinal(this.racePosition);
-      if (this.dom.finishTime) this.dom.finishTime.textContent = formatRaceTime(this.raceTimer);
+      if (this.dom.finishScore) this.dom.finishScore.textContent = this.comboSys.score.toLocaleString();
+      if (this.dom.finishCombo) this.dom.finishCombo.textContent = this.comboSys.maxCombo + '\u00D7';
       if (this.dom.finishBest) this.dom.finishBest.textContent = formatRaceTime(this.bestLap);
-      if (this.dom.finishBalance) this.dom.finishBalance.textContent = this.motors.getAverageBalancePct() + '%';
+      if (this.dom.finishBalanceTime) {
+        this.dom.finishBalanceTime.textContent =
+          this.motors.getAverageBalancePct() + '% \u00B7 ' + formatRaceTime(this.raceTimer);
+      }
       if (this.dom.btnFinishNext) {
         const nextIdx = this.tracks.findIndex((t) => t.id === this.activeTrack.id) + 1;
-        this.dom.btnFinishNext.querySelector('.btn-label').textContent =
-          nextIdx < this.tracks.length ? 'NEXT LEVEL \u2192' : 'PLAY LEVEL 1 \u2192';
+        this.dom.btnFinishNext.querySelector('.btn-label').textContent = isTimeout
+          ? 'TRY AGAIN \u21BA'
+          : (nextIdx < this.tracks.length ? 'NEXT LEVEL \u2192' : 'PLAY LEVEL 1 \u2192');
       }
       this.setState('finished');
     }
@@ -3320,6 +3541,10 @@
 
       if (this.dom.btnFinishNext) {
         this.dom.btnFinishNext.addEventListener('click', () => {
+          if (this.finishReason === 'timeout') {
+            this.startRace(this.activeTrack.id);
+            return;
+          }
           const idx = this.tracks.findIndex((t) => t.id === this.activeTrack.id);
           const nextTrack = this.tracks[(idx + 1) % this.tracks.length];
           this.startRace(nextTrack.id);
@@ -3616,8 +3841,61 @@
 
       if (this.state === 'racing') {
         this.raceTimer += dt;
+        this.countdown = Math.max(0, this.countdown - dt);
+        this.comboSys.tickVisuals(dt);
+
+        if (this.bonusPopTimer > 0) {
+          this.bonusPopTimer -= dt;
+          if (this.bonusPopTimer <= 0 && this.dom.countdownBonusPop) {
+            this.dom.countdownBonusPop.classList.remove('is-visible');
+          }
+        }
+
+        // Urgent low-time heartbeat chime below 10s
+        if (this.countdown > 0 && this.countdown <= 10.0) {
+          const secCeil = Math.ceil(this.countdown);
+          if (secCeil < this.lastTickSec) {
+            this.lastTickSec = secCeil;
+            this.audio.countdownTick();
+          }
+        }
+
+        // Countdown expired -> clean TIME UP finish state
+        if (this.countdown <= 0) {
+          this.updateHud();
+          this.finishRace('timeout');
+          return;
+        }
+
         this.updateTensionChallenge(dt);
         const speedNorm = clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1);
+
+        // Balanced voltage streak combo & overload combo-break monitoring
+        if (this.motors.balanceState === 'optimal' && this.playerCar.speed > 110) {
+          this.comboSys.overloadTimer = 0;
+          this.comboSys.balanceCharge += dt / 3.2;
+          if (this.comboSys.balanceCharge >= 1.0) {
+            this.comboSys.balanceCharge -= 1.0;
+            this.comboSys.balancedSteps += 1;
+            const bonusSec = this.comboSys.balancedSteps % 2 === 0 ? 2.0 : 0;
+            this.awardComboEvent(
+              1,
+              100,
+              'BALANCED',
+              bonusSec,
+              bonusSec > 0 ? 'balanced_streak' : null
+            );
+          }
+        } else if (this.motors.balanceState === 'overload' && this.playerCar.speed > 90) {
+          this.comboSys.balanceCharge = Math.max(0, this.comboSys.balanceCharge - dt * 0.4);
+          this.comboSys.overloadTimer += dt;
+          if (this.comboSys.overloadTimer >= 1.4 && this.comboSys.combo > 0) {
+            this.triggerComboBreak('motor overload');
+          }
+        } else {
+          this.comboSys.overloadTimer = 0;
+          this.comboSys.balanceCharge = Math.max(0, this.comboSys.balanceCharge - dt * 0.14);
+        }
         const keyMovedPot = this.motors.update(dt, this.input, speedNorm);
         if (keyMovedPot) {
           const now = performance.now();
@@ -3630,10 +3908,13 @@
         const result = this.playerCar.updatePlayer(dt, this.input, this.activeTrack, this.motors);
         const nearest = result.nearest;
 
-        // Guard-rail collision FX (sparks + camera impulse + damped thud)
+        // Guard-rail collision FX (sparks + camera impulse + damped thud + combo break on hard hit)
         if (result.collision) {
           this.camShake = Math.max(this.camShake, result.collision.intensity * 9);
           this.spawnSparkBurst(result.collision.x, result.collision.y, 8, '#ffd27a');
+          if (result.collision.intensity > 0.34) {
+            this.triggerComboBreak('rail impact');
+          }
           const now = performance.now();
           if (now - this.lastBumpSound > 160) {
             this.lastBumpSound = now;
@@ -3704,11 +3985,14 @@
           if (this.lap < TOTAL_LAPS) {
             this.audio.lapChime();
             this.lap += 1;
-            this.showToast('Lap ' + this.lap + ' / ' + TOTAL_LAPS + ' — ' + formatRaceTime(lapTime));
+            this.activeTrack.obstacleSystem.resetLapPasses();
+            this.awardComboEvent(1, 500, 'LAP ' + (this.lap - 1) + '!', 8.0, 'lap_complete');
+            this.showToast('Lap ' + this.lap + ' / ' + TOTAL_LAPS + ' — +8.0s bonus!');
           } else {
             this.raceProgress = 1.0;
+            this.comboSys.addCombo(2, 1000);
             this.updateHud();
-            this.finishRace();
+            this.finishRace('completed');
             return;
           }
         }
@@ -3788,6 +4072,13 @@
         if (p.life <= 0) this.particles.splice(i, 1);
       }
 
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = this.floatingTexts[i];
+        ft.y -= 42 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+      }
+
       // Decay acoustic string vibration & drift warm workshop motes
       this.stringEnergy = Math.max(0, this.stringEnergy - dt * 1.4);
       if (this.settings.fxEnabled) {
@@ -3864,6 +4155,25 @@
           'data-state',
           stabPct >= 82 ? 'stable' : (stabPct >= 58 ? 'warn' : 'unstable')
         );
+      }
+
+      // Phase 8: Countdown & Combo HUD sync
+      if (this.dom.hudCountdown && this.dom.hudCountdownBox) {
+        this.dom.hudCountdown.textContent = Math.max(0, this.countdown).toFixed(1) + 's';
+        this.dom.hudCountdownBox.setAttribute(
+          'data-urgency',
+          this.countdown > 20 ? 'normal' : (this.countdown > 10 ? 'warn' : 'critical')
+        );
+      }
+      if (this.dom.hudComboBox) {
+        const c = this.comboSys;
+        this.dom.hudScore.textContent = c.score.toLocaleString();
+        this.dom.hudComboMult.textContent = c.multiplier + '\u00D7';
+        this.dom.hudComboLabel.textContent = c.breakTimer > 0 ? 'COMBO BROKEN' : ('COMBO ' + c.combo);
+        this.dom.hudComboBox.setAttribute('data-tier', String(c.multiplier));
+        this.dom.hudComboBox.classList.toggle('is-popping', c.popTimer > 0);
+        this.dom.hudComboBox.classList.toggle('is-broken', c.breakTimer > 0);
+        this.dom.hudComboFill.style.width = (clamp(c.balanceCharge, 0, 1) * 100).toFixed(0) + '%';
       }
 
       const offset = SPEEDO_ARC_LENGTH * (1 - ratio);
@@ -4011,12 +4321,22 @@
         ctx.globalAlpha = 1;
       }
 
-      // 5. Electric racing trails & vehicles (player + rival pace racers)
+      // 5. Electric racing trails, combo aura & vehicles (player + rival pace racers)
       if (racing) {
         for (let i = 0; i < this.raceRivals.length; i++) {
           const r = this.raceRivals[i];
           if (this.settings.fxEnabled) this.renderCarTrail(ctx, r, i === 0 ? '#72e6bc' : '#f4c872');
           r.render(ctx, this.settings.fxEnabled);
+        }
+        if (this.settings.fxEnabled && this.comboSys.combo >= 3) {
+          ctx.save();
+          ctx.strokeStyle = this.comboSys.multiplier >= 4 ? '#ecc2ff' : '#8bf0ca';
+          ctx.globalAlpha = 0.35 + 0.25 * Math.sin(this.elapsed * 8);
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(this.playerCar.x, this.playerCar.y, 34, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
         if (this.settings.fxEnabled) this.renderCarTrail(ctx, this.playerCar, this.activeTrack.voltageColor);
         this.playerCar.render(ctx, this.settings.fxEnabled, this.motors);
@@ -4027,6 +4347,22 @@
           }
           this.demoCars[i].render(ctx, this.settings.fxEnabled);
         }
+      }
+
+      // 5b. Floating combo / bonus world popups
+      if (this.floatingTexts.length) {
+        ctx.save();
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        for (let i = 0; i < this.floatingTexts.length; i++) {
+          const ft = this.floatingTexts[i];
+          ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
+          ctx.fillStyle = '#0e0a07';
+          ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.restore();
       }
 
       // 6. Corner beacons & warm overhead workshop pendant lamps
