@@ -17,10 +17,28 @@
   const MAX_MOTOR_RPM = 6800;       // Peak per-motor shaft speed
   const MAX_TIME_CAP = 99.9;        // Safe HUD display ceiling
   const LEVEL_START_TIME = Object.freeze({
-    rosewood: 60.0,
+    rosewood: 90.0,
     spruce: 55.0,
     brass: 50.0
   });
+  const TUTORIAL_STEPS = [
+    {
+      title: 'Start the Twin Motors',
+      html: 'Hold <kbd>W</kbd> or <kbd>&uarr;</kbd> to accelerate down the Beginner Workshop track.'
+    },
+    {
+      title: 'Power the Left Motor',
+      html: 'Slide the potentiometer <strong>LEFT</strong> (<kbd>A</kbd> / <kbd>&larr;</kbd> or drag) past <strong>62% L</strong>.'
+    },
+    {
+      title: 'Power the Right Motor',
+      html: 'Slide the potentiometer <strong>RIGHT</strong> (<kbd>D</kbd> / <kbd>&rarr;</kbd> or drag) past <strong>62% R</strong>.'
+    },
+    {
+      title: 'Balance 50/50 for Max Speed',
+      html: 'Center the slider (press <kbd>C</kbd> or tap <strong>50/50</strong>) to light up <strong>MOTORS BALANCED</strong>.'
+    }
+  ];
   const VALID_TIME_EVENTS = Object.freeze({
     balanced_streak: true,
     clean_pass: true,
@@ -33,7 +51,8 @@
     volume: 70,
     fxEnabled: true,
     showFps: false,
-    trackId: 'rosewood'
+    trackId: 'rosewood',
+    completedLevels: []
   });
 
   /**
@@ -44,11 +63,12 @@
     {
       id: 'rosewood',
       level: 1,
-      name: 'Rosewood Oval',
+      name: 'Beginner Workshop',
       difficulty: 'EASY',
       lengthLabel: '1.8 KM',
-      trackWidth: 164,
-      description: 'Sweeping varnished bends ideal for dialing in smooth throttle curves.',
+      laps: 2,
+      trackWidth: 184,
+      description: 'Wide beginner circuit with interactive slider tutorial, slow hazards, and generous timer.',
       accent: '#d89b3c',
       voltageColor: '#f4c872',
       surface: '#2a221c',
@@ -205,7 +225,10 @@
           volume: typeof parsed.volume === 'number' ? clamp(parsed.volume, 0, 100) : DEFAULT_SETTINGS.volume,
           fxEnabled: typeof parsed.fxEnabled === 'boolean' ? parsed.fxEnabled : DEFAULT_SETTINGS.fxEnabled,
           showFps: typeof parsed.showFps === 'boolean' ? parsed.showFps : DEFAULT_SETTINGS.showFps,
-          trackId: TRACKS.some((t) => t.id === parsed.trackId) ? parsed.trackId : DEFAULT_SETTINGS.trackId
+          trackId: TRACKS.some((t) => t.id === parsed.trackId) ? parsed.trackId : DEFAULT_SETTINGS.trackId,
+          completedLevels: Array.isArray(parsed.completedLevels)
+            ? parsed.completedLevels.filter((id) => TRACKS.some((t) => t.id === id))
+            : []
         };
       } catch (_err) {
         return { ...DEFAULT_SETTINGS };
@@ -415,11 +438,11 @@
      ------------------------------------------------------------------------ */
   const OBSTACLE_BLUEPRINTS = {
     rosewood: [
-      { type: 'wire',      frac: 0.18, side: -1 },
-      { type: 'tension',   frac: 0.36, duration: 3.6, tolerance: 14 },
-      { type: 'barrier',   frac: 0.54, speed: 1.35, widthRatio: 0.36 },
-      { type: 'imbalance', frac: 0.71, pullDir: 1, strength: 0.62 },
-      { type: 'narrow',    frac: 0.86, gapRatio: 0.66 }
+      { type: 'wire',      frac: 0.22, side: -1 },
+      { type: 'tension',   frac: 0.42, duration: 4.5, tolerance: 18 },
+      { type: 'barrier',   frac: 0.61, speed: 0.95, widthRatio: 0.30 },
+      { type: 'imbalance', frac: 0.76, pullDir: 1, strength: 0.42 },
+      { type: 'narrow',    frac: 0.89, gapRatio: 0.72 }
     ],
     spruce: [
       { type: 'wire',      frac: 0.13, side: 1 },
@@ -904,6 +927,7 @@
       this.name = blueprint.name;
       this.difficulty = blueprint.difficulty;
       this.lengthLabel = blueprint.lengthLabel;
+      this.laps = blueprint.laps || TOTAL_LAPS;
       this.trackWidth = blueprint.trackWidth;
       this.description = blueprint.description;
       this.accent = blueprint.accent;
@@ -2509,6 +2533,9 @@
       this.flashTimer = 0;
       this.tensionChallenge = null; // Active rapid potentiometer repositioning challenge
 
+      // Phase 9: Level 1 Beginner Workshop Interactive Tutorial
+      this.tutorial = { active: false, step: 0, hold: 0, doneTimer: 0, dismissed: false };
+
       // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks, popups)
       this.skidMarks = [];
       this.particles = [];
@@ -2603,6 +2630,11 @@
         tensionTargetLabel: document.getElementById('tension-target-label'),
         tensionBarFill: document.getElementById('tension-bar-fill'),
         potTargetZone: document.getElementById('pot-target-zone'),
+        tutorialCard: document.getElementById('tutorial-card'),
+        tutorialStepBadge: document.getElementById('tutorial-step-badge'),
+        tutorialTitle: document.getElementById('tutorial-title'),
+        tutorialDesc: document.getElementById('tutorial-desc'),
+        btnTutorialSkip: document.getElementById('btn-tutorial-skip'),
         hudSpeedValue: document.getElementById('hud-speed-value'),
         hudRpmArc: document.getElementById('hud-rpm-arc'),
         hudRpmNeedle: document.getElementById('hud-rpm-needle'),
@@ -2861,6 +2893,7 @@
       this.tensionChallenge = null;
       this.setFlash('none');
       this.updateTensionUI();
+      this.initTutorialForLevel();
       this.playerCar.resetToTrack(this.activeTrack, 0, 42);
       this.placeRivalsOnGrid(this.activeTrack);
       this.lap = 1;
@@ -2881,11 +2914,97 @@
       this.showToast('Level ' + this.activeTrack.level + ' — ' + this.activeTrack.name);
     }
 
+    initTutorialForLevel() {
+      const isLevel1 = this.activeTrack.id === 'rosewood';
+      this.tutorial = {
+        active: isLevel1,
+        step: 0,
+        hold: 0,
+        doneTimer: 0,
+        dismissed: !isLevel1
+      };
+      this.updateTutorialUI();
+    }
+
+    updateTutorial(dt) {
+      const tut = this.tutorial;
+      if (!tut || !tut.active || tut.dismissed) return;
+
+      if (tut.step >= TUTORIAL_STEPS.length) {
+        tut.doneTimer -= dt;
+        if (tut.doneTimer <= 0) {
+          tut.active = false;
+          this.updateTutorialUI();
+        }
+        return;
+      }
+
+      let passed = false;
+      if (tut.step === 0) {
+        passed = this.playerCar.speed > 55;
+      } else if (tut.step === 1) {
+        passed = this.motors.leftPct >= 62;
+      } else if (tut.step === 2) {
+        passed = this.motors.rightPct >= 62;
+      } else if (tut.step === 3) {
+        if (this.motors.balanceState === 'optimal') {
+          tut.hold += dt;
+          passed = tut.hold >= 0.2;
+        } else {
+          tut.hold = 0;
+        }
+      }
+
+      if (passed) {
+        tut.step += 1;
+        tut.hold = 0;
+        this.audio.balanceSnap();
+        this.pluckStrings(0.65);
+        this.comboSys.score += 50;
+        this.spawnFloatingText(this.playerCar.x, this.playerCar.y, 'TUTORIAL +50', '#8bf0ca');
+        if (tut.step >= TUTORIAL_STEPS.length) {
+          tut.doneTimer = 3.8;
+          this.showToast('Tutorial complete! Reach the finish line!');
+        }
+        this.updateTutorialUI();
+      }
+    }
+
+    updateTutorialUI() {
+      const card = this.dom.tutorialCard;
+      if (!card) return;
+      const tut = this.tutorial;
+      const hide = !tut || !tut.active || tut.dismissed || Boolean(this.tensionChallenge) || this.state !== 'racing';
+      card.classList.toggle('is-hidden', hide);
+      if (hide) return;
+
+      const dots = card.querySelectorAll('.tut-dot');
+      dots.forEach((d, i) => {
+        d.classList.toggle('is-complete', i < tut.step);
+        d.classList.toggle('is-current', i === tut.step);
+      });
+
+      if (tut.step >= TUTORIAL_STEPS.length) {
+        card.classList.add('is-step-done');
+        this.dom.tutorialStepBadge.textContent = 'TUTORIAL COMPLETE \u2713';
+        this.dom.tutorialTitle.textContent = 'Ready to Race!';
+        this.dom.tutorialDesc.innerHTML = 'Cross the finish line to complete <strong>Beginner Workshop</strong>.';
+      } else {
+        card.classList.remove('is-step-done');
+        const info = TUTORIAL_STEPS[tut.step];
+        this.dom.tutorialStepBadge.textContent = 'TUTORIAL ' + (tut.step + 1) + ' / ' + TUTORIAL_STEPS.length;
+        this.dom.tutorialTitle.textContent = info.title;
+        this.dom.tutorialDesc.innerHTML = info.html;
+      }
+    }
+
     placeRivalsOnGrid(track) {
       const levelSpeedBonus = (this.activeTrack.level - 1) * 32;
+      const baseA = track.id === 'rosewood' ? 235 : 295;
+      const baseB = track.id === 'rosewood' ? 265 : 325;
       const configs = [
-        { laneOffset: -36, back: 0, speed: 295 + levelSpeedBonus },
-        { laneOffset: 36, back: -20, speed: 325 + levelSpeedBonus }
+        { laneOffset: -42, back: 0, speed: baseA + levelSpeedBonus },
+        { laneOffset: 42, back: -20, speed: baseB + levelSpeedBonus }
       ];
       this.raceRivals.forEach((rival, idx) => {
         const cfg = configs[idx];
@@ -3018,6 +3137,7 @@
       if (!ch) {
         el.classList.add('is-hidden');
         zone.classList.add('is-hidden');
+        this.updateTutorialUI();
         return;
       }
 
@@ -3025,6 +3145,7 @@
       el.classList.toggle('is-locking', ch.locking);
       zone.classList.remove('is-hidden');
       zone.classList.toggle('is-hit', ch.locking);
+      this.updateTutorialUI();
 
       const leftEdge = clamp(ch.targetPct - ch.tolerance, 0, 100);
       const width = clamp(ch.tolerance * 2, 6, 100 - leftEdge);
@@ -3213,10 +3334,22 @@
         this.pluckStrings(1.3);
       }
       if (this.dom.finishKicker) {
-        this.dom.finishKicker.textContent = isTimeout ? 'COUNTDOWN EXPIRED' : 'CHECKERED FLAG';
+        this.dom.finishKicker.textContent = isTimeout
+          ? 'COUNTDOWN EXPIRED'
+          : (this.activeTrack.name.toUpperCase() + ' CLEARED');
       }
       if (this.dom.finishTitle) {
-        this.dom.finishTitle.textContent = isTimeout ? 'TIME UP!' : 'RACE COMPLETE!';
+        this.dom.finishTitle.textContent = isTimeout
+          ? 'TIME UP!'
+          : ('LEVEL ' + this.activeTrack.level + ' COMPLETED!');
+      }
+      if (!isTimeout) {
+        if (!Array.isArray(this.settings.completedLevels)) this.settings.completedLevels = [];
+        if (!this.settings.completedLevels.includes(this.activeTrack.id)) {
+          this.settings.completedLevels.push(this.activeTrack.id);
+          StorageService.save(this.settings);
+          this.buildTrackCards();
+        }
       }
       if (this.dom.finishPos) this.dom.finishPos.textContent = this.formatOrdinal(this.racePosition);
       if (this.dom.finishScore) this.dom.finishScore.textContent = this.comboSys.score.toLocaleString();
@@ -3230,7 +3363,7 @@
         const nextIdx = this.tracks.findIndex((t) => t.id === this.activeTrack.id) + 1;
         this.dom.btnFinishNext.querySelector('.btn-label').textContent = isTimeout
           ? 'TRY AGAIN \u21BA'
-          : (nextIdx < this.tracks.length ? 'NEXT LEVEL \u2192' : 'PLAY LEVEL 1 \u2192');
+          : (nextIdx < this.tracks.length ? 'PLAY LEVEL ' + (nextIdx + 1) + ' \u2192' : 'PLAY LEVEL 1 \u2192');
       }
       this.setState('finished');
     }
@@ -3241,6 +3374,7 @@
       this.tensionChallenge = null;
       this.setFlash('none');
       this.updateTensionUI();
+      this.initTutorialForLevel();
       this.playerCar.resetToTrack(this.activeTrack, 0, 42);
       this.skidMarks.length = 0;
       this.particles.length = 0;
@@ -3293,9 +3427,20 @@
         card.setAttribute('data-track-id', track.id);
         card.setAttribute('aria-pressed', track.id === this.activeTrack.id ? 'true' : 'false');
 
+        const badgeRow = document.createElement('div');
+        badgeRow.className = 'track-badge-row';
+
         const badge = document.createElement('span');
         badge.className = 'level-badge';
         badge.textContent = 'LEVEL ' + String(track.level).padStart(2, '0');
+        badgeRow.appendChild(badge);
+
+        if (Array.isArray(this.settings.completedLevels) && this.settings.completedLevels.includes(track.id)) {
+          const done = document.createElement('span');
+          done.className = 'completed-pill';
+          done.textContent = 'COMPLETED \u2713';
+          badgeRow.appendChild(done);
+        }
 
         const mini = document.createElement('canvas');
         mini.className = 'track-minimap';
@@ -3307,13 +3452,13 @@
 
         const meta = document.createElement('div');
         meta.className = 'track-card-meta';
-        meta.innerHTML = '<span>' + track.difficulty + '</span><span>' + track.lengthLabel + '</span>';
+        meta.innerHTML = '<span>' + track.difficulty + '</span><span>' + track.laps + ' LAPS &middot; ' + track.lengthLabel + '</span>';
 
         const desc = document.createElement('p');
         desc.className = 'track-card-desc';
         desc.textContent = track.theme.subtitle + ' — ' + track.description;
 
-        card.appendChild(badge);
+        card.appendChild(badgeRow);
         card.appendChild(mini);
         card.appendChild(title);
         card.appendChild(meta);
@@ -3408,6 +3553,16 @@
         this.pluckStrings(0.5);
         this.openModal('modal-controls');
       });
+
+      if (this.dom.btnTutorialSkip) {
+        this.dom.btnTutorialSkip.addEventListener('click', () => {
+          this.tutorial.dismissed = true;
+          this.tutorial.active = false;
+          this.audio.click();
+          this.updateTutorialUI();
+          this.showToast('Tutorial skipped');
+        });
+      }
 
       if (this.dom.btnPlaySelected) {
         this.dom.btnPlaySelected.addEventListener('click', () => this.startRace(this.activeTrack.id));
@@ -3868,6 +4023,7 @@
         }
 
         this.updateTensionChallenge(dt);
+        this.updateTutorial(dt);
         const speedNorm = clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1);
 
         // Balanced voltage streak combo & overload combo-break monitoring
@@ -3982,12 +4138,13 @@
           this.playerCar.checkpointHit = false;
           if (lapTime < this.bestLap) this.bestLap = lapTime;
 
-          if (this.lap < TOTAL_LAPS) {
+          const lapTotal = this.activeTrack.laps || TOTAL_LAPS;
+          if (this.lap < lapTotal) {
             this.audio.lapChime();
             this.lap += 1;
             this.activeTrack.obstacleSystem.resetLapPasses();
             this.awardComboEvent(1, 500, 'LAP ' + (this.lap - 1) + '!', 8.0, 'lap_complete');
-            this.showToast('Lap ' + this.lap + ' / ' + TOTAL_LAPS + ' — +8.0s bonus!');
+            this.showToast('Lap ' + this.lap + ' / ' + lapTotal + ' — +8.0s bonus!');
           } else {
             this.raceProgress = 1.0;
             this.comboSys.addCombo(2, 1000);
@@ -3998,10 +4155,11 @@
         }
         this.playerCar.lastProgress = nearest.progress;
 
-        // Track continuous player progress across all 3 laps
+        // Track continuous player progress across all level laps
+        const totalLapsForLevel = this.activeTrack.laps || TOTAL_LAPS;
         const lapFrac = this.playerCar.checkpointHit || nearest.progress < 0.80 ? nearest.progress : 0;
         const playerDist = ((this.lap - 1) + lapFrac) * this.activeTrack.totalLength;
-        this.raceProgress = clamp(playerDist / (TOTAL_LAPS * this.activeTrack.totalLength), 0, 1);
+        this.raceProgress = clamp(playerDist / (totalLapsForLevel * this.activeTrack.totalLength), 0, 1);
 
         // Compute live race position against the 2 AI rivals
         let aheadCount = 0;
@@ -4139,7 +4297,7 @@
       const ratio = clamp(speedKmh / 205, 0, 1);
 
       if (this.dom.hudPos) this.dom.hudPos.textContent = this.racePosition + ' / 3';
-      this.dom.hudLap.textContent = this.lap + ' / ' + TOTAL_LAPS;
+      this.dom.hudLap.textContent = this.lap + ' / ' + (this.activeTrack.laps || TOTAL_LAPS);
       this.dom.hudTimer.textContent = formatRaceTime(this.raceTimer);
       this.dom.hudBestLap.textContent = formatRaceTime(this.bestLap);
       this.dom.hudSpeedValue.textContent = String(speedKmh);

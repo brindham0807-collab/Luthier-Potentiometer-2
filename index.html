@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 8 BUILD
+          CHASSIS G0554 &middot; PHASE 9 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -132,7 +132,7 @@
           <!-- Selected Circuit Chip -->
           <div class="selected-track-chip menu-stagger" aria-live="polite">
             <span class="chip-label">PREVIEW CIRCUIT</span>
-            <span id="menu-track-name" class="chip-value">LVL 1 &middot; Rosewood Oval</span>
+            <span id="menu-track-name" class="chip-value">LVL 1 &middot; Beginner Workshop</span>
           </div>
 
           <!-- Primary Menu Navigation -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v0.8.0 &middot; Phase 8 Countdown &amp; Combo</span>
+            <span class="version-tag">v0.9.0 &middot; Phase 9 Level 1</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -211,7 +211,7 @@
           <div class="hud-cluster">
             <div class="hud-stat-box">
               <span class="hud-label">LEVEL</span>
-              <span id="hud-track-label" class="hud-value hud-track-text">LVL 1 &middot; Rosewood Oval</span>
+              <span id="hud-track-label" class="hud-value hud-track-text">LVL 1 &middot; Beginner Workshop</span>
             </div>
             <div class="hud-stat-box">
               <span class="hud-label">POS</span>
@@ -279,6 +279,22 @@
           <button id="hud-btn-menu" type="button" class="hud-btn hud-btn-ghost" title="Back to Main Menu">Back</button>
         </div>
       </div>
+
+      <!-- Phase 9: Interactive Level 1 Tutorial Card (Non-blocking) -->
+      <aside id="tutorial-card" class="tutorial-card is-hidden" aria-label="Beginner Workshop tutorial">
+        <div class="tutorial-header">
+          <span id="tutorial-step-badge" class="tutorial-badge mono">TUTORIAL 1 / 4</span>
+          <button id="btn-tutorial-skip" type="button" class="text-link-btn tutorial-skip">Skip</button>
+        </div>
+        <div id="tutorial-title" class="tutorial-title">Start the Twin Motors</div>
+        <p id="tutorial-desc" class="tutorial-desc">Hold <kbd>W</kbd> or <kbd>&uarr;</kbd> to accelerate down the Beginner Workshop track.</p>
+        <div class="tutorial-dots" aria-hidden="true">
+          <span class="tut-dot is-current"></span>
+          <span class="tut-dot"></span>
+          <span class="tut-dot"></span>
+          <span class="tut-dot"></span>
+        </div>
+      </aside>
 
       <!-- Phase 7: Rapid Repositioning Dissonant String Tension Challenge -->
       <div id="tension-challenge" class="tension-challenge is-hidden" role="alert" aria-live="assertive">
@@ -614,7 +630,7 @@
         </div>
 
         <div class="modal-note-box">
-          <strong>Potentiometer Control (0%–100%):</strong> Drag directly along the fretboard track (mouse or touch), use the scroll wheel, or press <strong>A/D</strong> / <strong>Arrow Keys</strong>. Left + Right motor voltage always sums to <strong>100% (12.0 V)</strong>. Keep the LED green (<strong>MOTORS BALANCED</strong>, near <strong>50/50</strong>) for peak speed and smoothness!
+          <strong>Tip:</strong> Click <strong>START GAME</strong> to jump straight into <strong>Level 1 (Beginner Workshop)</strong>, or open <strong>LEVEL SELECTION</strong> to preview any circuit.
         </div>
 
         <div class="modal-footer">

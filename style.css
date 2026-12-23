@@ -2106,6 +2106,120 @@ kbd {
 }
 
 /* ==========================================================================
+   PHASE 9: LEVEL 1 BEGINNER WORKSHOP TUTORIAL & COMPLETION BADGES
+   ========================================================================== */
+
+.tutorial-card {
+  position: absolute;
+  bottom: 124px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, rgba(22, 34, 28, 0.94), rgba(14, 18, 15, 0.95));
+  border: 1.5px solid rgba(79, 176, 141, 0.68);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), 0 0 22px rgba(79, 176, 141, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 15;
+  transition: opacity var(--transition-fast), border-color var(--transition-fast);
+}
+
+.tutorial-card.is-step-done {
+  border-color: var(--brass-bright);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), 0 0 24px rgba(244, 200, 114, 0.35);
+}
+
+.tutorial-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorial-badge {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #8bf0ca;
+}
+
+.tutorial-skip {
+  font-size: 0.68rem;
+  padding: 2px 6px;
+}
+
+.tutorial-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ivory);
+}
+
+.tutorial-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ivory-muted);
+}
+
+.tutorial-desc kbd {
+  min-width: 19px;
+  height: 19px;
+  font-size: 0.6rem;
+  padding: 0 4px;
+}
+
+.tutorial-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.tut-dot {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(241, 228, 204, 0.16);
+  transition: background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.tut-dot.is-current {
+  background: var(--brass-bright);
+  box-shadow: 0 0 8px rgba(244, 200, 114, 0.7);
+}
+
+.tut-dot.is-complete {
+  background: var(--patina);
+  box-shadow: 0 0 8px rgba(79, 176, 141, 0.65);
+}
+
+.track-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.completed-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(79, 176, 141, 0.18);
+  border: 1px solid rgba(79, 176, 141, 0.56);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8bf0ca;
+}
+
+/* ==========================================================================
    PHASE 7: HAZARD WARNINGS, TENSION CHALLENGE & TARGET FRET ZONE
    ========================================================================== */
 
