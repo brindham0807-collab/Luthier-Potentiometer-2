@@ -978,6 +978,11 @@
       this.totalLength = 0;
       this.bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
       this.computeMetrics();
+      // Phase 13: 3 Sequential Racing Checkpoints (25%, 50%, 75%)
+      this.checkpoints = [0.25, 0.50, 0.75].map((frac, idx) => {
+        const s = this.sampleAtDistance(frac * this.totalLength);
+        return { index: idx, frac, x: s.x, y: s.y, tx: s.tx, ty: s.ty, nx: s.nx, ny: s.ny, angle: s.angle, cleared: false };
+      });
       this.environment = new WorkshopEnvironment(this);
       this.obstacleSystem = new ObstacleSystem(this);
     }
@@ -1190,6 +1195,34 @@
       ctx.restore();
 
       // Start / Finish Fret-Line Gantry with illuminated race lamps
+      // First draw Phase 13 sequential checkpoint gates (CP 1, CP 2, CP 3)
+      if (this.checkpoints) {
+        const cpHalf = (w - 14) * 0.5;
+        for (let i = 0; i < this.checkpoints.length; i++) {
+          const cp = this.checkpoints[i];
+          ctx.save();
+          ctx.translate(cp.x, cp.y);
+          ctx.rotate(cp.angle);
+          const color = cp.cleared ? '#82edc5' : 'rgba(244, 200, 114, 0.52)';
+          ctx.strokeStyle = color;
+          ctx.setLineDash([8, 8]);
+          ctx.lineWidth = cp.cleared ? 3.5 : 2.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -cpHalf);
+          ctx.lineTo(0, cpHalf);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Side gate pylons
+          ctx.fillStyle = cp.cleared ? '#4fb08d' : '#c8923a';
+          ctx.beginPath();
+          ctx.arc(0, -cpHalf - 8, 5, 0, Math.PI * 2);
+          ctx.arc(0, cpHalf + 8, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       const start = this.samples[0];
       const angle = Math.atan2(start.ty, start.tx);
       ctx.save();
@@ -2306,6 +2339,8 @@
       this.cruiseSpeed = options.cruiseSpeed || 240;
       this.lastProgress = 0;
       this.checkpointHit = false;
+      this.hitFlashTimer = 0;
+      this.radius = 15;
       this.trail = [];
     }
 
@@ -2332,6 +2367,7 @@
       this.drifting = false;
       this.lastProgress = 0.98;
       this.checkpointHit = false;
+      this.hitFlashTimer = 0;
       this.totalDistance = 0;
       this.trail.length = 0;
     }
@@ -2543,10 +2579,11 @@
       ctx.fillRect(hl - 16, -hw - 2, 12, 4);
       ctx.fillRect(hl - 16, hw - 2, 12, 4);
 
-      // Chassis body (varnished luthier finish)
-      ctx.fillStyle = this.bodyColor;
-      ctx.strokeStyle = 'rgba(20, 14, 10, 0.72)';
-      ctx.lineWidth = 1.6;
+      // Chassis body (varnished luthier finish + brief collision hit flash)
+      const isFlashing = this.hitFlashTimer > 0;
+      ctx.fillStyle = isFlashing ? '#fff1d6' : this.bodyColor;
+      ctx.strokeStyle = isFlashing ? '#ff6f4c' : 'rgba(20, 14, 10, 0.72)';
+      ctx.lineWidth = isFlashing ? 2.6 : 1.6;
       ctx.beginPath();
       ctx.roundRect(-hl, -hw, this.length, this.width, 7);
       ctx.fill();
@@ -2644,10 +2681,12 @@
       this.finaleTriggered = false;
       this.confetti = [];
 
-      // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks, popups)
+      // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks, popups, impact rings)
       this.skidMarks = [];
       this.particles = [];
       this.floatingTexts = [];
+      this.impactRings = [];
+      this.checkpointsCleared = 0;
       this.stringEnergy = 0;
       this.ambientMotes = this.createAmbientMotes(26);
 
@@ -2721,6 +2760,7 @@
         hudBestLap: document.getElementById('hud-best-lap'),
         hudProgressFill: document.getElementById('hud-progress-fill'),
         hudProgressPct: document.getElementById('hud-progress-pct'),
+        hudCpPill: document.getElementById('hud-cp-pill'),
         hudStabilityPill: document.getElementById('hud-stability-pill'),
         hudCountdownBox: document.getElementById('hud-countdown-box'),
         hudCountdown: document.getElementById('hud-countdown'),
@@ -3031,9 +3071,13 @@
       this.pluckStrings(1.1);
       this.skidMarks.length = 0;
       this.particles.length = 0;
+      this.impactRings.length = 0;
+      this.resetCheckpoints();
       this.floatingTexts.length = 0;
+      this.impactRings.length = 0;
       this.confetti.length = 0;
       this.finaleTriggered = false;
+      this.resetCheckpoints();
       this.motors.optimalBand = this.activeTrack.optimalBand || 0.10;
       this.motors.reset();
       this.playerCar.maxSpeed = this.activeTrack.playerMaxSpeed || 485;
@@ -3314,53 +3358,169 @@
         : ch.targetPct + '% R';
     }
 
+    resetCheckpoints() {
+      this.checkpointsCleared = 0;
+      if (this.activeTrack && this.activeTrack.checkpoints) {
+        this.activeTrack.checkpoints.forEach((cp) => { cp.cleared = false; });
+      }
+    }
+
+    spawnImpactRing(x, y, color, maxRadius) {
+      this.impactRings.push({
+        x,
+        y,
+        r: 8,
+        maxR: maxRadius || 48,
+        life: 0.34,
+        maxLife: 0.34,
+        color: color || '#ffd27a'
+      });
+      if (this.impactRings.length > 16) this.impactRings.shift();
+    }
+
+    resolveLocalRectCollision(car, ob, cx, cy, halfW, halfH, restitution) {
+      const dx = car.x - ob.x;
+      const dy = car.y - ob.y;
+      const lx = dx * ob.tx + dy * ob.ty;
+      const ly = dx * ob.nx + dy * ob.ny;
+
+      // Closest point on rectangle to car center in obstacle-local space
+      const px = clamp(lx, cx - halfW, cx + halfW);
+      const py = clamp(ly, cy - halfH, cy + halfH);
+      const dlx = lx - px;
+      const dly = ly - py;
+      const dist = Math.hypot(dlx, dly);
+      const r = car.radius || 15;
+
+      if (dist >= r) return null;
+
+      let nlx = 0;
+      let nly = 0;
+      let pen = 0;
+
+      if (dist > 0.0001) {
+        nlx = dlx / dist;
+        nly = dly / dist;
+        pen = r - dist;
+      } else {
+        // Car center inside rect — eject along shallowest axis
+        const penX = halfW - Math.abs(lx - cx);
+        const penY = halfH - Math.abs(ly - cy);
+        if (penX < penY) {
+          nlx = lx >= cx ? 1 : -1;
+          pen = penX + r;
+        } else {
+          nly = ly >= cy ? 1 : -1;
+          pen = penY + r;
+        }
+      }
+
+      // World-space outward push normal
+      const wnx = nlx * ob.tx + nly * ob.nx;
+      const wny = nlx * ob.ty + nly * ob.ny;
+      car.x += wnx * pen;
+      car.y += wny * pen;
+
+      // Velocity reflection along outward normal (prevents pass-through!)
+      const vn = car.vx * wnx + car.vy * wny;
+      if (vn < 0) {
+        const bounce = restitution !== undefined ? restitution : 0.35;
+        car.vx -= (1 + bounce) * vn * wnx;
+        car.vy -= (1 + bounce) * vn * wny;
+        car.vx *= 0.88;
+        car.vy *= 0.88;
+        car.speed = car.vx * Math.cos(car.angle) + car.vy * Math.sin(car.angle);
+      }
+
+      return {
+        x: ob.x + px * ob.tx + py * ob.nx,
+        y: ob.y + px * ob.ty + py * ob.ny,
+        intensity: clamp(Math.abs(vn) / 260, 0.2, 1)
+      };
+    }
+
+    checkCheckpoints() {
+      const cps = this.activeTrack.checkpoints;
+      if (!cps || !cps.length) return;
+      const car = this.playerCar;
+      const hw = this.activeTrack.trackWidth * 0.56;
+
+      for (let i = 0; i < cps.length; i++) {
+        const cp = cps[i];
+        if (cp.cleared) continue;
+        // Require sequential order (checkpoint i requires previous cleared)
+        if (i !== this.checkpointsCleared) continue;
+
+        const dx = car.x - cp.x;
+        const dy = car.y - cp.y;
+        const lx = dx * cp.tx + dy * cp.ty;
+        const ly = dx * cp.nx + dy * cp.ny;
+        if (Math.abs(lx) < 42 && Math.abs(ly) <= hw) {
+          cp.cleared = true;
+          this.checkpointsCleared = i + 1;
+          this.audio.balanceSnap();
+          this.spawnImpactRing(cp.x, cp.y, '#82edc5', 64);
+          this.spawnFloatingText(
+            car.x,
+            car.y,
+            this.checkpointsCleared === cps.length ? 'CP 3/3 — GO FINISH!' : ('CP ' + this.checkpointsCleared + '/3'),
+            '#82edc5'
+          );
+        }
+      }
+    }
+
     checkObstacleCollisions() {
       const obs = this.activeTrack.obstacleSystem.obstacles;
       const car = this.playerCar;
       const tw = this.activeTrack.trackWidth;
       const hw = tw * 0.5 - 6;
+      const r = car.radius || 15;
 
       for (let i = 0; i < obs.length; i++) {
         const ob = obs[i];
         const dx = car.x - ob.x;
         const dy = car.y - ob.y;
-        // Project into obstacle local coordinates (along track & across track)
         const lx = dx * ob.tx + dy * ob.ty;
         const ly = dx * ob.nx + dy * ob.ny;
 
         if (ob.type === 'wire') {
-          if (ob.cooldown <= 0 && Math.abs(lx) < 18) {
-            const hitSide = ob.side < 0 ? (ly <= -4 && ly >= -hw) : (ly >= 4 && ly <= hw);
-            if (hitSide) {
-              ob.cooldown = 1.1;
-              ob.passAwarded = true;
-              car.vx *= 0.66;
-              car.vy *= 0.66;
-              car.speed *= 0.66;
-              this.motors.stability = Math.max(0.25, this.motors.stability - 0.22);
-              this.motors.setPotPosition(clamp(this.motors.potPos - ob.side * 0.36, -1, 1), false);
-              this.camShake = Math.max(this.camShake, 7.5);
-              this.setFlash('shock');
-              this.spawnSparkBurst(car.x, car.y, 12, '#72e6bc');
-              this.audio.electricZap();
-              this.triggerComboBreak('live wire shock');
-            }
+          // Exact segment-to-circle distance against the live arcing cable
+          const yMin = Math.min(ob.side * hw, ob.side * 8);
+          const yMax = Math.max(ob.side * hw, ob.side * 8);
+          const py = clamp(ly, yMin, yMax);
+          const dist = Math.hypot(lx, ly - py);
+          if (ob.cooldown <= 0 && dist < r + 4) {
+            ob.cooldown = 1.1;
+            ob.passAwarded = true;
+            car.vx *= 0.64;
+            car.vy *= 0.64;
+            car.speed *= 0.64;
+            car.hitFlashTimer = 0.22;
+            this.motors.stability = Math.max(0.25, this.motors.stability - 0.22);
+            this.motors.setPotPosition(clamp(this.motors.potPos - ob.side * 0.36, -1, 1), false);
+            this.camShake = Math.max(this.camShake, 7.5);
+            this.setFlash('shock');
+            this.spawnImpactRing(car.x, car.y, '#72e6bc', 54);
+            this.spawnSparkBurst(car.x, car.y, 12, '#72e6bc');
+            this.spawnFloatingText(car.x, car.y, 'SHOCK!', '#72e6bc');
+            this.audio.electricZap();
+            this.triggerComboBreak('live wire shock');
           }
         } else if (ob.type === 'barrier') {
+          // ALWAYS resolve solid OBB collision so car can NEVER pass through barrier!
           const barHalf = tw * ob.widthRatio * 0.5;
-          if (ob.cooldown <= 0 && Math.abs(lx) < 22 && Math.abs(ly - ob.barrierOffset) < barHalf + 11) {
-            ob.cooldown = 0.65;
+          const hit = this.resolveLocalRectCollision(car, ob, 0, ob.barrierOffset, 10, barHalf, 0.38);
+          if (hit && ob.cooldown <= 0) {
+            ob.cooldown = 0.55;
             ob.passAwarded = true;
-            const pushSign = lx >= 0 ? 1 : -1;
-            car.x += ob.tx * pushSign * 18;
-            car.y += ob.ty * pushSign * 18;
-            car.vx *= -0.25;
-            car.vy *= -0.25;
-            car.speed *= 0.42;
+            car.hitFlashTimer = 0.22;
             this.motors.stability = Math.max(0.25, this.motors.stability - 0.18);
             this.camShake = Math.max(this.camShake, 8);
-            this.spawnSparkBurst(car.x, car.y, 10, '#ffd27a');
-            this.audio.collisionBump(0.85);
+            this.spawnImpactRing(hit.x, hit.y, '#ffd27a', 52);
+            this.spawnSparkBurst(hit.x, hit.y, 10, '#ffd27a');
+            this.spawnFloatingText(car.x, car.y, 'BLOCKED!', '#ffb088');
+            this.audio.collisionBump(Math.max(0.55, hit.intensity));
             this.triggerComboBreak('barrier hit');
           }
         } else if (ob.type === 'tension') {
@@ -3370,38 +3530,42 @@
             this.triggerTensionChallenge(ob);
           }
         } else if (ob.type === 'imbalance') {
-          const rad = Math.min(46, hw * 0.66) + 12;
+          const rad = Math.min(46, hw * 0.66) + r * 0.7;
           if (ob.cooldown <= 0 && Math.hypot(lx, ly) < rad) {
             ob.cooldown = 1.6;
             ob.passAwarded = true;
             const kick = ob.pullDir * ob.strength;
+            car.hitFlashTimer = 0.18;
             this.motors.setPotPosition(clamp(this.motors.potPos + kick, -1, 1), false);
             this.motors.stability = Math.max(0.25, this.motors.stability - 0.15);
-            this.camShake = Math.max(this.camShake, 5);
+            this.camShake = Math.max(this.camShake, 5.5);
             this.setFlash('shock');
+            this.spawnImpactRing(ob.x, ob.y, '#f4c872', 62);
             this.spawnSparkBurst(car.x, car.y, 9, '#f4c872');
+            this.spawnFloatingText(car.x, car.y, 'SURGE!', '#f4c872');
             this.audio.electricZap();
             this.triggerComboBreak('voltage surge');
           }
         } else if (ob.type === 'narrow') {
-          const gapHalf = tw * ob.gapRatio * 0.5 - 10;
-          if (Math.abs(lx) < 42 && Math.abs(ly) > gapHalf) {
+          // ALWAYS resolve solid OBB collisions on BOTH top & bottom mahogany clamps!
+          const gapHalf = tw * ob.gapRatio * 0.5;
+          const wallDepth = Math.max(14, hw - gapHalf);
+          const halfLen = 42;
+          const halfWall = (wallDepth + 4) * 0.5;
+          const topHit = this.resolveLocalRectCollision(car, ob, 0, -hw - 4 + halfWall, halfLen, halfWall, 0.25);
+          const botHit = this.resolveLocalRectCollision(car, ob, 0, gapHalf + halfWall, halfLen, halfWall, 0.25);
+          const hit = topHit || botHit;
+          if (hit && ob.cooldown <= 0) {
+            ob.cooldown = 0.38;
             ob.passAwarded = true;
-            const sign = ly > 0 ? 1 : -1;
-            const corr = (Math.abs(ly) - gapHalf) * sign;
-            car.x -= ob.nx * corr;
-            car.y -= ob.ny * corr;
-            car.vx *= 0.82;
-            car.vy *= 0.82;
-            car.speed *= 0.82;
-            if (ob.cooldown <= 0) {
-              ob.cooldown = 0.4;
-              this.motors.stability = Math.max(0.25, this.motors.stability - 0.1);
-              this.camShake = Math.max(this.camShake, 4.5);
-              this.spawnSparkBurst(car.x, car.y, 6, '#ff9d66');
-              this.audio.collisionBump(0.45);
-              this.triggerComboBreak('clamp scrape');
-            }
+            car.hitFlashTimer = 0.16;
+            this.motors.stability = Math.max(0.25, this.motors.stability - 0.1);
+            this.camShake = Math.max(this.camShake, 4.5);
+            this.spawnImpactRing(hit.x, hit.y, '#ff9d66', 40);
+            this.spawnSparkBurst(hit.x, hit.y, 6, '#ff9d66');
+            this.spawnFloatingText(car.x, car.y, 'SCRAPE!', '#ff9d66');
+            this.audio.collisionBump(0.45);
+            this.triggerComboBreak('clamp scrape');
           }
         }
 
@@ -3597,6 +3761,8 @@
       this.playerCar.resetToTrack(this.activeTrack, 0, 42);
       this.skidMarks.length = 0;
       this.particles.length = 0;
+      this.impactRings.length = 0;
+      this.resetCheckpoints();
       this.updateMotorConsoleUI();
       this.audio.click();
       this.showToast('Car & potentiometer reset to 50/50');
@@ -3632,6 +3798,8 @@
       this.playerCar.resetToTrack(track, 0);
       this.skidMarks.length = 0;
       this.particles.length = 0;
+      this.impactRings.length = 0;
+      this.resetCheckpoints();
 
       // Update selected card UI & Play button label
       const cards = this.dom.trackCardsContainer.querySelectorAll('.track-card');
@@ -4414,12 +4582,25 @@
           }
         }
 
-        const result = this.playerCar.updatePlayer(dt, this.input, this.activeTrack, this.motors);
+        // Phase 13: Sub-stepped physics & solid obstacle collision to prevent tunneling at high speed
+        if (this.playerCar.hitFlashTimer > 0) {
+          this.playerCar.hitFlashTimer = Math.max(0, this.playerCar.hitFlashTimer - dt);
+        }
+        const subSteps = Math.abs(this.playerCar.speed) * dt > 12 ? 2 : 1;
+        const subDt = dt / subSteps;
+        let result = null;
+        for (let s = 0; s < subSteps; s++) {
+          result = this.playerCar.updatePlayer(subDt, this.input, this.activeTrack, this.motors);
+          this.checkObstacleCollisions();
+          this.checkCheckpoints();
+        }
         const nearest = result.nearest;
 
-        // Guard-rail collision FX (sparks + camera impulse + damped thud + combo break on hard hit)
+        // Guard-rail collision FX (sparks + impact ring + hit flash + camera impulse + combo break)
         if (result.collision) {
+          this.playerCar.hitFlashTimer = 0.16;
           this.camShake = Math.max(this.camShake, result.collision.intensity * 9);
+          this.spawnImpactRing(result.collision.x, result.collision.y, '#ffd27a', 42);
           this.spawnSparkBurst(result.collision.x, result.collision.y, 8, '#ffd27a');
           if (result.collision.intensity > 0.34) {
             this.triggerComboBreak('rail impact');
@@ -4436,8 +4617,7 @@
           this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 1, '#ff8d6b');
         }
 
-        // Phase 7: Check obstacle collisions & upcoming hazard warnings
-        this.checkObstacleCollisions();
+        // Phase 7: Upcoming hazard proximity warnings
         const upcoming = this.activeTrack.obstacleSystem.findUpcomingWarning(this.playerCar);
         if (this.dom.hudHazardAlert) {
           if (upcoming && !this.tensionChallenge) {
@@ -4504,14 +4684,11 @@
           this.updateTensionUI();
         }
 
-        // Monotonic checkpoint gating & continuous race progress (0..100%)
-        if (nearest.progress > 0.35 && nearest.progress < 0.72) {
-          this.playerCar.checkpointHit = true;
-        }
-        if (this.playerCar.checkpointHit && this.playerCar.lastProgress > 0.80 && nearest.progress < 0.20) {
+        // Phase 13: Strict 3-checkpoint gating before a lap counts as valid!
+        if (this.checkpointsCleared >= 3 && this.playerCar.lastProgress > 0.80 && nearest.progress < 0.20) {
           const lapTime = this.raceTimer - this.lapStartTime;
           this.lapStartTime = this.raceTimer;
-          this.playerCar.checkpointHit = false;
+          this.resetCheckpoints();
           if (lapTime < this.bestLap) this.bestLap = lapTime;
 
           const lapTotal = this.activeTrack.laps || TOTAL_LAPS;
@@ -4533,7 +4710,7 @@
 
         // Track continuous player progress across all level laps
         const totalLapsForLevel = this.activeTrack.laps || TOTAL_LAPS;
-        const lapFrac = this.playerCar.checkpointHit || nearest.progress < 0.80 ? nearest.progress : 0;
+        const lapFrac = this.checkpointsCleared > 0 || nearest.progress < 0.80 ? nearest.progress : 0;
         const playerDist = ((this.lap - 1) + lapFrac) * this.activeTrack.totalLength;
         this.raceProgress = clamp(playerDist / (totalLapsForLevel * this.activeTrack.totalLength), 0, 1);
 
@@ -4611,6 +4788,14 @@
         ft.y -= 42 * dt;
         ft.life -= dt;
         if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+      }
+
+      for (let i = this.impactRings.length - 1; i >= 0; i--) {
+        const ring = this.impactRings[i];
+        ring.life -= dt;
+        const progress = 1 - clamp(ring.life / ring.maxLife, 0, 1);
+        ring.r = 8 + progress * ring.maxR;
+        if (ring.life <= 0) this.impactRings.splice(i, 1);
       }
 
       if (this.state === 'victory' && this.confetti.length) {
@@ -4694,6 +4879,10 @@
       const progPct = Math.round(this.raceProgress * 100);
       if (this.dom.hudProgressFill) this.dom.hudProgressFill.style.width = progPct + '%';
       if (this.dom.hudProgressPct) this.dom.hudProgressPct.textContent = progPct + '%';
+      if (this.dom.hudCpPill) {
+        this.dom.hudCpPill.textContent = 'CP ' + this.checkpointsCleared + '/3';
+        this.dom.hudCpPill.classList.toggle('is-complete', this.checkpointsCleared >= 3);
+      }
 
       if (this.dom.hudStabilityPill) {
         const stabPct = Math.round(this.motors.stability * 100);
@@ -4896,7 +5085,23 @@
         }
       }
 
-      // 5b. Floating combo / bonus world popups
+      // 5b. Expanding shockwave impact rings
+      if (this.impactRings.length) {
+        ctx.save();
+        for (let i = 0; i < this.impactRings.length; i++) {
+          const ring = this.impactRings[i];
+          const alpha = clamp(ring.life / ring.maxLife, 0, 1);
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = ring.color;
+          ctx.lineWidth = 1.5 + alpha * 3;
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 5c. Floating combo / bonus world popups
       if (this.floatingTexts.length) {
         ctx.save();
         ctx.font = 'bold 14px monospace';

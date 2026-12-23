@@ -1488,6 +1488,49 @@ kbd {
   text-align: right;
 }
 
+.cp-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(216, 155, 60, 0.14);
+  border: 1px solid rgba(244, 200, 114, 0.44);
+  color: var(--brass-bright);
+  white-space: nowrap;
+}
+
+.cp-pill.is-complete {
+  background: rgba(79, 176, 141, 0.18);
+  border-color: rgba(79, 176, 141, 0.58);
+  color: #8bf0ca;
+}
+
+.rules-panel {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 9, 6, 0.62);
+  border: 1px solid rgba(216, 155, 60, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ivory-muted);
+}
+
+.rules-list strong {
+  color: var(--brass-bright);
+}
+
 .stability-pill {
   padding: 2px 7px;
   border-radius: 999px;

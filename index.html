@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 12 BUILD
+          CHASSIS G0554 &middot; PHASE 13 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v1.1.0 &middot; Phase 12 Progression</span>
+            <span class="version-tag">v1.2.0 &middot; Phase 13 Collisions &amp; Rules</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -239,6 +239,7 @@
               <span class="progress-tick" style="left: 66.66%" aria-hidden="true"></span>
             </div>
             <span id="hud-progress-pct" class="hud-progress-pct mono">0%</span>
+            <span id="hud-cp-pill" class="cp-pill mono">CP 0/3</span>
             <span id="hud-stability-pill" class="stability-pill mono" data-state="stable">STAB 100%</span>
           </div>
           <!-- Phase 7: Upcoming Obstacle Warning Indicator -->
@@ -639,6 +640,18 @@
             <div class="keycap-group"><kbd>Esc</kbd><kbd>P</kbd></div>
             <span>Pause / Back</span>
           </div>
+        </div>
+
+        <div class="rules-panel">
+          <span class="serial-kicker">RACE RULES</span>
+          <ul class="rules-list">
+            <li>Avoid live wires, moving barriers, clamps, and voltage surge coils.</li>
+            <li>Keep motor voltage balanced near <strong>50/50</strong> for full speed &amp; stability.</li>
+            <li>Pass all <strong>3 sequential checkpoints</strong> on each lap before crossing the finish line.</li>
+            <li>Resolve <strong>dissonant string tension</strong> zones before the timer snaps.</li>
+            <li>Keep the <strong>countdown timer</strong> above 0.0s with clean passes &amp; balanced streaks.</li>
+            <li>Cross the finish line on the final lap to win!</li>
+          </ul>
         </div>
 
         <div class="modal-note-box">
