@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 15 BUILD
+          CHASSIS G0554 &middot; PHASE 16 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v1.4.0 &middot; Phase 15 Graphics &amp; FX</span>
+            <span class="version-tag">v1.5.0 &middot; Phase 16 Audio</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -558,8 +558,8 @@
         <div class="settings-list">
           <label class="setting-row">
             <div class="setting-info">
-              <span class="setting-name">Sound Output</span>
-              <span class="setting-desc">Enable tactile potentiometer clicks and race chimes</span>
+              <span class="setting-name">Master Audio (Mute / Unmute)</span>
+              <span class="setting-desc">Controls all music, engine hum, and sound effects</span>
             </div>
             <input id="setting-audio-enabled" type="checkbox" class="toggle-input" checked>
           </label>
@@ -568,11 +568,39 @@
             <div class="setting-row-top">
               <div class="setting-info">
                 <span class="setting-name">Master Output Level</span>
-                <span class="setting-desc">Adjust master volume gain</span>
+                <span class="setting-desc">Adjust overall volume gain</span>
               </div>
               <span id="setting-volume-value" class="mono brass-text">70%</span>
             </div>
             <input id="setting-volume" type="range" min="0" max="100" value="70" class="pot-slider">
+          </label>
+
+          <label class="setting-row setting-row-column">
+            <div class="setting-row-top">
+              <div class="setting-info">
+                <span class="setting-name">Background Music</span>
+                <span class="setting-desc">Acoustic workshop &amp; racing soundtrack</span>
+              </div>
+              <div class="setting-inline-controls">
+                <span id="setting-music-volume-value" class="mono brass-text">60%</span>
+                <input id="setting-music-enabled" type="checkbox" class="toggle-input" checked aria-label="Enable background music">
+              </div>
+            </div>
+            <input id="setting-music-volume" type="range" min="0" max="100" value="60" class="pot-slider">
+          </label>
+
+          <label class="setting-row setting-row-column">
+            <div class="setting-row-top">
+              <div class="setting-info">
+                <span class="setting-name">Sound Effects &amp; Motor Hum</span>
+                <span class="setting-desc">Clicks, twin motors, sparks, collisions, combos</span>
+              </div>
+              <div class="setting-inline-controls">
+                <span id="setting-sfx-volume-value" class="mono brass-text">80%</span>
+                <input id="setting-sfx-enabled" type="checkbox" class="toggle-input" checked aria-label="Enable sound effects">
+              </div>
+            </div>
+            <input id="setting-sfx-volume" type="range" min="0" max="100" value="80" class="pot-slider">
           </label>
 
           <label class="setting-row">

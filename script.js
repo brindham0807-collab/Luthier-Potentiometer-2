@@ -49,6 +49,10 @@
   const DEFAULT_SETTINGS = Object.freeze({
     audioEnabled: true,
     volume: 70,
+    musicEnabled: true,
+    musicVolume: 60,
+    sfxEnabled: true,
+    sfxVolume: 80,
     fxEnabled: true,
     showFps: false,
     trackId: 'rosewood',
@@ -244,6 +248,10 @@
         return {
           audioEnabled: typeof parsed.audioEnabled === 'boolean' ? parsed.audioEnabled : DEFAULT_SETTINGS.audioEnabled,
           volume: typeof parsed.volume === 'number' ? clamp(parsed.volume, 0, 100) : DEFAULT_SETTINGS.volume,
+          musicEnabled: typeof parsed.musicEnabled === 'boolean' ? parsed.musicEnabled : DEFAULT_SETTINGS.musicEnabled,
+          musicVolume: typeof parsed.musicVolume === 'number' ? clamp(parsed.musicVolume, 0, 100) : DEFAULT_SETTINGS.musicVolume,
+          sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : DEFAULT_SETTINGS.sfxEnabled,
+          sfxVolume: typeof parsed.sfxVolume === 'number' ? clamp(parsed.sfxVolume, 0, 100) : DEFAULT_SETTINGS.sfxVolume,
           fxEnabled: typeof parsed.fxEnabled === 'boolean' ? parsed.fxEnabled : DEFAULT_SETTINGS.fxEnabled,
           showFps: typeof parsed.showFps === 'boolean' ? parsed.showFps : DEFAULT_SETTINGS.showFps,
           trackId: TRACKS.some((t) => t.id === parsed.trackId) ? parsed.trackId : DEFAULT_SETTINGS.trackId,
@@ -266,15 +274,46 @@
   };
 
   /* ------------------------------------------------------------------------
-     LIGHTWEIGHT WEB AUDIO ENGINE (NO EXTERNAL AUDIO FILES REQUIRED)
+     PHASE 16: FULL DUAL-BUS WEB AUDIO ENGINE (SFX, TWIN MOTORS & MUSIC)
+     Strict autoplay gating: zero audio initializes before player interaction.
      ------------------------------------------------------------------------ */
   class AudioEngine {
     constructor(getSettings) {
       this.getSettings = getSettings;
       this.ctx = null;
+      this.unlocked = false;
+      this.masterGain = null;
+      this.musicGain = null;
+      this.sfxGain = null;
+      this.engineGain = null;
+      this.engineFilter = null;
+      this.leftMotorOsc = null;
+      this.rightMotorOsc = null;
+
+      this.musicTimer = null;
+      this.musicMode = 'off'; // 'off' | 'menu' | 'racing'
+      this.musicStep = 0;
+      this.musicLevel = 1;
+      this.lastWarningTime = 0;
+    }
+
+    /**
+     * Must ONLY be called from a real user gesture (pointerdown / keydown / click).
+     */
+    unlock() {
+      this.unlocked = true;
+      const ctx = this.ensureContext();
+      if (ctx) {
+        this.syncVolumes();
+        if (this.musicMode !== 'off' && !this.musicTimer) {
+          this.startMusicLoop();
+        }
+      }
+      return Boolean(ctx);
     }
 
     ensureContext() {
+      if (!this.unlocked) return null; // Never play or spawn AudioContext before interaction!
       if (this.ctx) {
         if (this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
@@ -284,23 +323,209 @@
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       try {
-        this.ctx = new AudioCtx();
+        const ctx = new AudioCtx();
+        this.masterGain = ctx.createGain();
+        this.musicGain = ctx.createGain();
+        this.sfxGain = ctx.createGain();
+        this.engineGain = ctx.createGain();
+        this.engineFilter = ctx.createBiquadFilter();
+
+        this.engineFilter.type = 'lowpass';
+        this.engineFilter.frequency.value = 340;
+        this.engineGain.gain.value = 0.0001;
+
+        this.musicGain.connect(this.masterGain);
+        this.sfxGain.connect(this.masterGain);
+        this.engineFilter.connect(this.engineGain);
+        this.engineGain.connect(this.sfxGain);
+        this.masterGain.connect(ctx.destination);
+
+        // Twin-motor continuous electric synth oscillators (Left & Right)
+        this.leftMotorOsc = ctx.createOscillator();
+        this.rightMotorOsc = ctx.createOscillator();
+        this.leftMotorOsc.type = 'triangle';
+        this.rightMotorOsc.type = 'sine';
+        this.leftMotorOsc.frequency.value = 75;
+        this.rightMotorOsc.frequency.value = 75;
+        this.leftMotorOsc.connect(this.engineFilter);
+        this.rightMotorOsc.connect(this.engineFilter);
+        this.leftMotorOsc.start();
+        this.rightMotorOsc.start();
+
+        this.ctx = ctx;
+        this.syncVolumes();
       } catch (_err) {
         return null;
       }
       return this.ctx;
     }
 
+    syncVolumes() {
+      if (!this.ctx || !this.masterGain) return;
+      const s = this.getSettings();
+      const now = this.ctx.currentTime;
+      const master = s.audioEnabled ? (s.volume / 100) : 0;
+      const music = s.musicEnabled ? (s.musicVolume / 100) * 0.28 : 0;
+      const sfx = s.sfxEnabled ? (s.sfxVolume / 100) : 0;
+
+      this.masterGain.gain.setTargetAtTime(master, now, 0.03);
+      this.musicGain.gain.setTargetAtTime(music, now, 0.05);
+      this.sfxGain.gain.setTargetAtTime(sfx, now, 0.025);
+    }
+
+    setMusicMode(mode, level) {
+      this.musicMode = mode || 'off';
+      if (level) this.musicLevel = level;
+      if (this.musicMode === 'off') {
+        this.stopMusicLoop();
+      } else if (this.unlocked && !this.musicTimer) {
+        this.startMusicLoop();
+      } else if (this.musicTimer) {
+        // Restart cleanly when tempo changes between menu and racing levels
+        this.stopMusicLoop();
+        if (this.unlocked) this.startMusicLoop();
+      }
+    }
+
+    startMusicLoop() {
+      this.stopMusicLoop();
+      if (!this.unlocked || this.musicMode === 'off') return;
+      const stepMs = this.musicMode === 'racing'
+        ? (this.musicLevel === 3 ? 160 : (this.musicLevel === 2 ? 178 : 195))
+        : 340;
+      this.musicTimer = window.setInterval(() => this.playMusicStep(), stepMs);
+    }
+
+    stopMusicLoop() {
+      if (this.musicTimer) {
+        window.clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
+    }
+
+    playPluck(freq, dur, gainPeak, destNode) {
+      const ctx = this.ctx;
+      if (!ctx || !destNode) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filt = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(freq * 4.2, now);
+      filt.frequency.exponentialRampToValueAtTime(freq * 1.1, now + dur);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(filt);
+      filt.connect(gain);
+      gain.connect(destNode);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    }
+
+    playMusicStep() {
+      const s = this.getSettings();
+      if (!this.unlocked || !this.ctx || !this.musicGain || !s.audioEnabled || !s.musicEnabled) return;
+      if (this.ctx.state !== 'running') return;
+
+      const step = this.musicStep % 16;
+      this.musicStep += 1;
+
+      if (this.musicMode === 'menu') {
+        // Warm acoustic luthier workshop fingerpicking (Dmaj7 - Bm7 - Gmaj7 - A7)
+        const arp = [
+          146.83, 220.0, 277.18, 369.99,
+          123.47, 185.0, 246.94, 293.66,
+          196.0,  246.94, 293.66, 369.99,
+          110.0,  164.81, 220.0, 329.63
+        ];
+        const f = arp[step];
+        this.playPluck(f, 0.58, step % 4 === 0 ? 0.30 : 0.16, this.musicGain);
+        if (step % 8 === 0) {
+          this.playPluck(f * 0.5, 0.9, 0.22, this.musicGain);
+        }
+      } else if (this.musicMode === 'racing') {
+        // Driving acoustic-meets-analog-racing groove
+        const bassSeq = [
+          146.83, 0, 146.83, 164.81,
+          123.47, 0, 123.47, 146.83,
+          196.0,  0, 196.0,  185.0,
+          110.0,  0, 164.81, 130.81
+        ];
+        const melodySeq = [
+          293.66, 369.99, 440.0, 369.99,
+          246.94, 329.63, 392.0, 329.63,
+          293.66, 369.99, 493.88, 392.0,
+          329.63, 440.0, 554.37, 440.0
+        ];
+        if (bassSeq[step] > 0) {
+          this.playPluck(bassSeq[step] * 0.5, 0.24, 0.28, this.musicGain);
+        }
+        if (step % 2 === 0 || this.musicLevel >= 2) {
+          this.playPluck(melodySeq[step], 0.22, step % 4 === 0 ? 0.18 : 0.11, this.musicGain);
+        }
+        // Soft percussive metronome/brush tick on offbeats
+        if (step % 2 === 1) {
+          this.playNoiseTick(0.025, 0.055, this.musicGain);
+        }
+      }
+    }
+
+    playNoiseTick(dur, peak, dest) {
+      const ctx = this.ctx;
+      if (!ctx || !dest) return;
+      const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ctx.createBufferSource();
+      const filt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      src.buffer = buf;
+      filt.type = 'highpass';
+      filt.frequency.value = 3200;
+      g.gain.value = peak;
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(dest);
+      src.start();
+    }
+
+    updateEngineAudio(active, leftRpm, rightRpm, maxRpm, balanced) {
+      if (!this.ctx || !this.engineGain || !this.leftMotorOsc || !this.rightMotorOsc) return;
+      const s = this.getSettings();
+      const now = this.ctx.currentTime;
+      if (!active || !s.audioEnabled || !s.sfxEnabled || this.ctx.state !== 'running') {
+        this.engineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+        return;
+      }
+      const lNorm = clamp(leftRpm / (maxRpm || 6800), 0, 1);
+      const rNorm = clamp(rightRpm / (maxRpm || 6800), 0, 1);
+      const avg = (lNorm + rNorm) * 0.5;
+
+      // Balanced motors sing in smooth unison; imbalance detunes them audibly!
+      const baseHz = 62;
+      this.leftMotorOsc.frequency.setTargetAtTime(baseHz + lNorm * 165, now, 0.06);
+      this.rightMotorOsc.frequency.setTargetAtTime(baseHz + rNorm * 165 + (balanced ? 0.5 : 0), now, 0.06);
+      this.engineFilter.frequency.setTargetAtTime(240 + avg * 680, now, 0.08);
+      this.engineGain.gain.setTargetAtTime(0.018 + avg * 0.062, now, 0.06);
+    }
+
     playTone(freq, duration, type, gainScale) {
-      const settings = this.getSettings();
-      if (!settings.audioEnabled || settings.volume <= 0) return;
+      const s = this.getSettings();
+      if (!this.unlocked || !s.audioEnabled || !s.sfxEnabled || s.volume <= 0 || s.sfxVolume <= 0) return;
       const ctx = this.ensureContext();
-      if (!ctx) return;
+      if (!ctx || !this.sfxGain) return;
 
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const peak = (settings.volume / 100) * (gainScale || 0.08);
+      const peak = gainScale || 0.08;
 
       osc.type = type || 'triangle';
       osc.frequency.setValueAtTime(freq, now);
@@ -311,89 +536,112 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
 
+    menuHover() {
+      this.playTone(392, 0.032, 'sine', 0.025);
+    }
+
     click() {
-      this.playTone(520, 0.055, 'triangle', 0.07);
+      this.playTone(520, 0.055, 'triangle', 0.08);
     }
 
     confirm() {
-      this.playTone(440, 0.09, 'sine', 0.09);
-      window.setTimeout(() => this.playTone(660, 0.14, 'triangle', 0.07), 55);
+      this.playTone(440, 0.09, 'sine', 0.1);
+      window.setTimeout(() => this.playTone(660, 0.14, 'triangle', 0.08), 55);
     }
 
     lapChime() {
-      this.playTone(523.25, 0.12, 'triangle', 0.09);
-      window.setTimeout(() => this.playTone(659.25, 0.14, 'triangle', 0.08), 80);
-      window.setTimeout(() => this.playTone(783.99, 0.22, 'sine', 0.08), 160);
+      this.playTone(523.25, 0.12, 'triangle', 0.1);
+      window.setTimeout(() => this.playTone(659.25, 0.14, 'triangle', 0.09), 80);
+      window.setTimeout(() => this.playTone(783.99, 0.22, 'sine', 0.09), 160);
     }
 
     fretTick(potPos) {
-      // Pitch tracks slider position gently across the soundboard
       const freq = 340 + potPos * 110;
-      this.playTone(freq, 0.032, 'triangle', 0.035);
+      this.playTone(freq, 0.032, 'triangle', 0.04);
     }
 
     balanceSnap() {
-      this.playTone(587.33, 0.08, 'sine', 0.06);
+      this.playTone(587.33, 0.08, 'sine', 0.07);
+    }
+
+    imbalanceWarning() {
+      const now = performance.now();
+      if (now - this.lastWarningTime < 1150) return;
+      this.lastWarningTime = now;
+      this.playTone(280, 0.11, 'sawtooth', 0.045);
     }
 
     collisionBump(intensity) {
-      const vol = clamp(intensity || 0.5, 0.15, 1) * 0.12;
-      this.playTone(135, 0.11, 'sawtooth', vol);
+      const vol = clamp(intensity || 0.5, 0.15, 1) * 0.16;
+      this.playTone(135, 0.12, 'sawtooth', vol);
+      if (this.unlocked && this.ctx && this.sfxGain) {
+        const s = this.getSettings();
+        if (s.audioEnabled && s.sfxEnabled) {
+          this.playNoiseTick(0.06, vol * 0.45, this.sfxGain);
+        }
+      }
     }
 
     finishFanfare() {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, idx) => {
-        window.setTimeout(() => this.playTone(n, 0.22, 'triangle', 0.09), idx * 95);
+        window.setTimeout(() => this.playTone(n, 0.24, 'triangle', 0.11), idx * 95);
+      });
+    }
+
+    gameOverSound() {
+      const notes = [329.63, 293.66, 246.94, 196.0];
+      notes.forEach((n, idx) => {
+        window.setTimeout(() => this.playTone(n, 0.22, 'sawtooth', 0.08), idx * 110);
       });
     }
 
     grandVictoryFanfare() {
       const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
       notes.forEach((n, idx) => {
-        window.setTimeout(() => this.playTone(n, 0.28, idx % 2 === 0 ? 'triangle' : 'sine', 0.095), idx * 90);
+        window.setTimeout(() => this.playTone(n, 0.3, idx % 2 === 0 ? 'triangle' : 'sine', 0.11), idx * 90);
       });
     }
 
     electricZap() {
-      this.playTone(920, 0.07, 'sawtooth', 0.08);
-      window.setTimeout(() => this.playTone(210, 0.14, 'square', 0.07), 35);
+      this.playTone(920, 0.07, 'sawtooth', 0.09);
+      window.setTimeout(() => this.playTone(210, 0.14, 'square', 0.08), 35);
     }
 
     tensionAlert() {
-      this.playTone(415.3, 0.16, 'sawtooth', 0.07);
-      this.playTone(440.0, 0.18, 'triangle', 0.06); // Intentional minor-2nd dissonance!
+      this.playTone(415.3, 0.16, 'sawtooth', 0.08);
+      this.playTone(440.0, 0.18, 'triangle', 0.07);
     }
 
     tensionResolve() {
-      this.playTone(440.0, 0.16, 'triangle', 0.08);
-      this.playTone(554.37, 0.18, 'triangle', 0.07);
-      this.playTone(659.25, 0.24, 'sine', 0.08);
+      this.playTone(440.0, 0.16, 'triangle', 0.09);
+      this.playTone(554.37, 0.18, 'triangle', 0.08);
+      this.playTone(659.25, 0.24, 'sine', 0.09);
     }
 
     tensionFail() {
-      this.playTone(196.0, 0.24, 'sawtooth', 0.09);
-      this.playTone(207.65, 0.26, 'sawtooth', 0.08); // Low dissonant twang
+      this.playTone(196.0, 0.24, 'sawtooth', 0.1);
+      this.playTone(207.65, 0.26, 'sawtooth', 0.09);
     }
 
     comboUp(mult) {
       const base = 440 + clamp(mult - 1, 0, 4) * 75;
-      this.playTone(base, 0.09, 'triangle', 0.07);
-      window.setTimeout(() => this.playTone(base * 1.25, 0.11, 'sine', 0.06), 45);
+      this.playTone(base, 0.09, 'triangle', 0.08);
+      window.setTimeout(() => this.playTone(base * 1.25, 0.11, 'sine', 0.07), 45);
     }
 
     comboBreak() {
-      this.playTone(240, 0.16, 'sawtooth', 0.08);
-      window.setTimeout(() => this.playTone(160, 0.18, 'triangle', 0.07), 70);
+      this.playTone(240, 0.16, 'sawtooth', 0.09);
+      window.setTimeout(() => this.playTone(160, 0.18, 'triangle', 0.08), 70);
     }
 
     countdownTick() {
-      this.playTone(760, 0.045, 'sine', 0.05);
+      this.playTone(760, 0.045, 'sine', 0.06);
     }
   }
 
@@ -2898,6 +3146,12 @@
         settingAudioEnabled: document.getElementById('setting-audio-enabled'),
         settingVolume: document.getElementById('setting-volume'),
         settingVolumeValue: document.getElementById('setting-volume-value'),
+        settingMusicEnabled: document.getElementById('setting-music-enabled'),
+        settingMusicVolume: document.getElementById('setting-music-volume'),
+        settingMusicVolumeValue: document.getElementById('setting-music-volume-value'),
+        settingSfxEnabled: document.getElementById('setting-sfx-enabled'),
+        settingSfxVolume: document.getElementById('setting-sfx-volume'),
+        settingSfxVolumeValue: document.getElementById('setting-sfx-volume-value'),
         settingFx: document.getElementById('setting-fx'),
         settingFps: document.getElementById('setting-fps'),
         settingReset: document.getElementById('setting-reset'),
@@ -3079,7 +3333,16 @@
         this.dom.standbyScreen.classList.toggle('is-active', newState === 'standby');
       }
 
+      if (newState === 'menu') {
+        this.audio.setMusicMode('menu', 1);
+      } else if (newState === 'racing') {
+        this.audio.setMusicMode('racing', this.activeTrack.level);
+      } else {
+        this.audio.setMusicMode('off');
+      }
+
       if (newState !== 'racing') {
+        this.audio.updateEngineAudio(false, 0, 0, MAX_MOTOR_RPM, true);
         this.clearInputs();
         if (this.motors && this.motors.isDragging) {
           this.motors.isDragging = false;
@@ -3744,7 +4007,7 @@
       const isGrandFinaleWin = !isTimeout && this.activeTrack.id === 'brass';
 
       if (isTimeout) {
-        this.audio.tensionFail();
+        this.audio.gameOverSound();
         this.setFlash('shock');
       } else if (isGrandFinaleWin) {
         this.audio.grandVictoryFanfare();
@@ -4028,8 +4291,15 @@
       this.dom.settingAudioEnabled.checked = this.settings.audioEnabled;
       this.dom.settingVolume.value = String(this.settings.volume);
       this.dom.settingVolumeValue.textContent = this.settings.volume + '%';
+      if (this.dom.settingMusicEnabled) this.dom.settingMusicEnabled.checked = this.settings.musicEnabled;
+      if (this.dom.settingMusicVolume) this.dom.settingMusicVolume.value = String(this.settings.musicVolume);
+      if (this.dom.settingMusicVolumeValue) this.dom.settingMusicVolumeValue.textContent = this.settings.musicVolume + '%';
+      if (this.dom.settingSfxEnabled) this.dom.settingSfxEnabled.checked = this.settings.sfxEnabled;
+      if (this.dom.settingSfxVolume) this.dom.settingSfxVolume.value = String(this.settings.sfxVolume);
+      if (this.dom.settingSfxVolumeValue) this.dom.settingSfxVolumeValue.textContent = this.settings.sfxVolume + '%';
       this.dom.settingFx.checked = this.settings.fxEnabled;
       this.dom.settingFps.checked = this.settings.showFps;
+      this.audio.syncVolumes();
 
       const label = this.formatTrackLabel(this.activeTrack);
       this.dom.menuTrackName.textContent = label;
@@ -4076,6 +4346,15 @@
        ---------------------------------------------------------------------- */
     bindEvents() {
       window.addEventListener('resize', () => this.handleResize());
+
+      // Phase 16: Strictly unlock Web Audio ONLY after the first real user gesture
+      const unlockAudioOnce = () => {
+        this.audio.unlock();
+        window.removeEventListener('pointerdown', unlockAudioOnce);
+        window.removeEventListener('keydown', unlockAudioOnce);
+      };
+      window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+      window.addEventListener('keydown', unlockAudioOnce, { passive: true });
 
       // Loading skip
       this.dom.loadingSkipBtn.addEventListener('click', () => this.finishLoading());
@@ -4161,9 +4440,12 @@
         this.toggleFullscreen();
       });
 
-      // Subtle acoustic string shimmer on menu button hover
+      // Subtle acoustic string shimmer & soft harmonic hover cue on menu buttons
       document.querySelectorAll('#main-menu .btn').forEach((btn) => {
-        btn.addEventListener('pointerenter', () => this.pluckStrings(0.28));
+        btn.addEventListener('pointerenter', () => {
+          this.pluckStrings(0.28);
+          this.audio.menuHover();
+        });
       });
 
       // Modal close buttons & backdrop clicks
@@ -4194,8 +4476,42 @@
       this.dom.settingVolume.addEventListener('input', (e) => {
         this.settings.volume = Number(e.target.value);
         this.dom.settingVolumeValue.textContent = this.settings.volume + '%';
+        this.audio.syncVolumes();
         StorageService.save(this.settings);
       });
+
+      if (this.dom.settingMusicEnabled) {
+        this.dom.settingMusicEnabled.addEventListener('change', (e) => {
+          this.settings.musicEnabled = e.target.checked;
+          this.audio.syncVolumes();
+          StorageService.save(this.settings);
+          this.audio.click();
+        });
+      }
+      if (this.dom.settingMusicVolume) {
+        this.dom.settingMusicVolume.addEventListener('input', (e) => {
+          this.settings.musicVolume = Number(e.target.value);
+          if (this.dom.settingMusicVolumeValue) this.dom.settingMusicVolumeValue.textContent = this.settings.musicVolume + '%';
+          this.audio.syncVolumes();
+          StorageService.save(this.settings);
+        });
+      }
+      if (this.dom.settingSfxEnabled) {
+        this.dom.settingSfxEnabled.addEventListener('change', (e) => {
+          this.settings.sfxEnabled = e.target.checked;
+          this.audio.syncVolumes();
+          StorageService.save(this.settings);
+          if (this.settings.sfxEnabled) this.audio.click();
+        });
+      }
+      if (this.dom.settingSfxVolume) {
+        this.dom.settingSfxVolume.addEventListener('input', (e) => {
+          this.settings.sfxVolume = Number(e.target.value);
+          if (this.dom.settingSfxVolumeValue) this.dom.settingSfxVolumeValue.textContent = this.settings.sfxVolume + '%';
+          this.audio.syncVolumes();
+          StorageService.save(this.settings);
+        });
+      }
 
       this.dom.settingFx.addEventListener('change', (e) => {
         this.settings.fxEnabled = e.target.checked;
@@ -4220,6 +4536,10 @@
         this.settings = {
           audioEnabled: DEFAULT_SETTINGS.audioEnabled,
           volume: DEFAULT_SETTINGS.volume,
+          musicEnabled: DEFAULT_SETTINGS.musicEnabled,
+          musicVolume: DEFAULT_SETTINGS.musicVolume,
+          sfxEnabled: DEFAULT_SETTINGS.sfxEnabled,
+          sfxVolume: DEFAULT_SETTINGS.sfxVolume,
           fxEnabled: DEFAULT_SETTINGS.fxEnabled,
           showFps: DEFAULT_SETTINGS.showFps,
           trackId: this.activeTrack.id,
@@ -4610,6 +4930,16 @@
         this.updateTensionChallenge(dt);
         this.updateTutorial(dt);
         const speedNorm = clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1);
+        this.audio.updateEngineAudio(
+          true,
+          this.motors.leftRpm,
+          this.motors.rightRpm,
+          MAX_MOTOR_RPM,
+          this.motors.balanceState === 'optimal'
+        );
+        if (this.motors.balanceState === 'overload' && this.playerCar.speed > 90) {
+          this.audio.imbalanceWarning();
+        }
 
         // Subtle harmonic voltage drift on Advanced Workshop+ so players continuously tune
         if (this.activeTrack.driftPull && !this.motors.isDragging && this.playerCar.speed > 130) {
