@@ -2106,6 +2106,124 @@ kbd {
 }
 
 /* ==========================================================================
+   PHASE 11: SPECIAL MASTER LUTHIER GRAND VICTORY SCREEN
+   ========================================================================== */
+
+#modal-victory {
+  z-index: 45;
+  background: radial-gradient(circle at 50% 40%, rgba(56, 34, 16, 0.82) 0%, rgba(10, 7, 5, 0.9) 75%);
+}
+
+.victory-card {
+  width: min(460px, 100%);
+  padding: 18px 24px;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+  background: linear-gradient(165deg, rgba(40, 26, 15, 0.97), rgba(16, 11, 8, 0.98));
+  border: 1.5px solid rgba(244, 200, 114, 0.72);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.72),
+    0 0 46px rgba(244, 200, 114, 0.28),
+    inset 0 1px 0 rgba(255, 240, 204, 0.3);
+}
+
+.victory-emblem-wrap {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+}
+
+.victory-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px dashed rgba(244, 200, 114, 0.62);
+  background: radial-gradient(circle, rgba(244, 200, 114, 0.32) 0%, transparent 70%);
+  animation: slowSpin 12s linear infinite;
+}
+
+.victory-emblem {
+  position: relative;
+  z-index: 1;
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+}
+
+.victory-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.victory-badge {
+  border-color: rgba(79, 176, 141, 0.58);
+  background: rgba(79, 176, 141, 0.14);
+  color: #8bf0ca;
+}
+
+.victory-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3.8vw, 1.92rem);
+  letter-spacing: 0.06em;
+  color: var(--brass-bright);
+  text-shadow: 0 0 24px rgba(244, 200, 114, 0.42);
+}
+
+.victory-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--ivory-muted);
+  max-width: 380px;
+}
+
+.victory-rank-banner {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, rgba(216, 155, 60, 0.12), rgba(244, 200, 114, 0.24), rgba(216, 155, 60, 0.12));
+  border: 1px solid rgba(244, 200, 114, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.victory-rank-text {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fff2cf;
+}
+
+.victory-stats {
+  width: 100%;
+}
+
+.victory-card .pause-actions {
+  width: 100%;
+  gap: 7px;
+}
+
+.victory-card .btn {
+  padding: 9px 14px;
+}
+
+.victory-card .finish-stats-grid {
+  gap: 7px;
+}
+
+.victory-card .finish-stat {
+  padding: 7px 11px;
+}
+
+/* ==========================================================================
    PHASE 9: LEVEL 1 BEGINNER WORKSHOP TUTORIAL & COMPLETION BADGES
    ========================================================================== */
 

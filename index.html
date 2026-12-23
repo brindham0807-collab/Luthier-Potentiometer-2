@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 10 BUILD
+          CHASSIS G0554 &middot; PHASE 11 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -178,7 +178,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v0.10.0 &middot; Phase 10 Level 2</span>
+            <span class="version-tag">v1.0.0 &middot; Phase 11 Complete</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -682,6 +682,68 @@
           </button>
           <button id="btn-finish-menu" type="button" class="btn btn-ghost">
             <span class="btn-label">&larr; BACK TO MENU</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PHASE 11: SPECIAL MASTER LUTHIER GRAND VICTORY SCREEN
+         ===================================================================== -->
+    <section id="modal-victory" class="screen-overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-victory-title">
+      <div class="modal-card victory-card">
+        <div class="victory-emblem-wrap" aria-hidden="true">
+          <div class="victory-halo"></div>
+          <img src="assets/images/emblem.svg" alt="" class="victory-emblem" width="76" height="76">
+        </div>
+        <div class="victory-header">
+          <span class="serial-badge victory-badge">
+            <span class="status-dot" aria-hidden="true"></span>
+            ALL 3 WORKSHOPS CONQUERED
+          </span>
+          <h2 id="modal-victory-title" class="victory-title">CONGRATULATIONS!</h2>
+          <p class="victory-subtitle">
+            You mastered <strong>G0554: Luthier Potentiometer</strong> and demonstrated complete twin-motor control through the <strong>Master Luthier Challenge</strong>.
+          </p>
+        </div>
+
+        <div class="victory-rank-banner">
+          <span class="hud-label">MASTER RATING</span>
+          <span id="victory-rank" class="victory-rank-text">GRAND MASTER LUTHIER</span>
+        </div>
+
+        <div class="finish-stats-grid victory-stats">
+          <div class="finish-stat">
+            <span class="hud-label">POSITION</span>
+            <span id="victory-pos" class="finish-stat-val">1ST</span>
+          </div>
+          <div class="finish-stat">
+            <span class="hud-label">FINAL SCORE</span>
+            <span id="victory-score" class="finish-stat-val mono">0</span>
+          </div>
+          <div class="finish-stat">
+            <span class="hud-label">MAX COMBO</span>
+            <span id="victory-combo" class="finish-stat-val mono">0&times;</span>
+          </div>
+          <div class="finish-stat">
+            <span class="hud-label">BEST LAP</span>
+            <span id="victory-best" class="finish-stat-val mono">--:--.--</span>
+          </div>
+          <div class="finish-stat finish-stat-wide">
+            <span class="hud-label">AVG BALANCE / TOTAL TIME</span>
+            <span id="victory-balance-time" class="finish-stat-val mono">100% &middot; 00:00.00</span>
+          </div>
+        </div>
+
+        <div class="pause-actions">
+          <button id="btn-victory-replay" type="button" class="btn btn-primary">
+            <span class="btn-label">&#x21BA; PLAY LEVEL 3 AGAIN</span>
+          </button>
+          <button id="btn-victory-levels" type="button" class="btn btn-secondary">
+            <span class="btn-label">LEVEL SELECTION</span>
+          </button>
+          <button id="btn-victory-menu" type="button" class="btn btn-ghost">
+            <span class="btn-label">&larr; MAIN MENU</span>
           </button>
         </div>
       </div>

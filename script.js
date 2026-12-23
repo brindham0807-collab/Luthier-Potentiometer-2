@@ -19,7 +19,7 @@
   const LEVEL_START_TIME = Object.freeze({
     rosewood: 90.0,
     spruce: 52.0,
-    brass: 50.0
+    brass: 46.0
   });
   const TUTORIAL_STEPS = [
     {
@@ -149,41 +149,48 @@
     {
       id: 'brass',
       level: 3,
-      name: 'Brass Meridian',
+      name: 'Master Luthier Challenge',
       difficulty: 'HARD',
-      lengthLabel: '2.9 KM',
-      trackWidth: 138,
-      description: 'Tight hairpin chicanes linked by long flat-out copper straights.',
+      lengthLabel: '3.2 KM',
+      laps: 3,
+      trackWidth: 134,
+      playerMaxSpeed: 560,
+      playerAccel: 495,
+      optimalBand: 0.065,
+      streakDuration: 4.1,
+      scoreFactor: 1.6,
+      driftPull: 0.115,
+      description: 'Final 14-node overdrive gauntlet with rapid hazards, frequent tension checks, and finale sprint.',
       accent: '#c86d3b',
       voltageColor: '#ff9d66',
-      surface: '#211b18',
+      surface: '#1d1613',
       theme: {
-        bgCenter: '#2b1913',
-        bgMid: '#180f0c',
-        bgEdge: '#0b0706',
-        plankBase: '#241814',
-        plankAlt: '#1d1310',
-        plankGrain: 'rgba(235, 134, 82, 0.05)',
-        matBg: 'rgba(54, 24, 16, 0.52)',
-        matGrid: 'rgba(200, 109, 59, 0.1)',
-        wallColor: '#4c2618',
-        railColor: '#d47c44',
-        wirePrimary: '#e07a42',
-        wireSecondary: '#f4c872',
-        lampColor: 'rgba(255, 160, 96, 0.16)',
+        bgCenter: '#311a11',
+        bgMid: '#1a0e09',
+        bgEdge: '#090504',
+        plankBase: '#261611',
+        plankAlt: '#1e110d',
+        plankGrain: 'rgba(255, 148, 86, 0.055)',
+        matBg: 'rgba(58, 22, 12, 0.56)',
+        matGrid: 'rgba(224, 122, 66, 0.13)',
+        wallColor: '#522616',
+        railColor: '#e68445',
+        wirePrimary: '#ff8a4c',
+        wireSecondary: '#f7d279',
+        lampColor: 'rgba(255, 152, 84, 0.19)',
         infieldStyle: 'copperplate',
-        soundboardTint: '#3b2016',
-        soundboardEdge: '#e07a42',
+        soundboardTint: '#3e1e13',
+        soundboardEdge: '#ff9d66',
         beaconColor: '#ff8a52',
-        motorGlow: '#ff9d66',
-        benchTint: '#331d16',
+        motorGlow: '#ffad70',
+        benchTint: '#361b12',
         subtitle: 'Copper Overdrive Bay'
       },
       controlPoints: [
-        [-580, -260], [-180, -360], [280, -340],
-        [660, -180], [580, 80], [220, 40],
-        [420, 310], [40, 370], [-220, 160],
-        [-560, 280], [-720, 0]
+        [-610, -280], [-280, -390], [60, -250], [320, -380],
+        [660, -260], [740, -10], [520, 120], [240, 20],
+        [460, 290], [180, 400], [-120, 210], [-360, 350],
+        [-670, 220], [-760, -40]
       ]
     }
   ];
@@ -337,6 +344,13 @@
       });
     }
 
+    grandVictoryFanfare() {
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
+      notes.forEach((n, idx) => {
+        window.setTimeout(() => this.playTone(n, 0.28, idx % 2 === 0 ? 'triangle' : 'sine', 0.095), idx * 90);
+      });
+    }
+
     electricZap() {
       this.playTone(920, 0.07, 'sawtooth', 0.08);
       window.setTimeout(() => this.playTone(210, 0.14, 'square', 0.07), 35);
@@ -462,16 +476,18 @@
       { type: 'tension',   frac: 0.93, duration: 2.8, tolerance: 10 }
     ],
     brass: [
-      { type: 'wire',      frac: 0.10, side: -1 },
-      { type: 'barrier',   frac: 0.20, speed: 2.35, widthRatio: 0.42 },
-      { type: 'tension',   frac: 0.30, duration: 2.4, tolerance: 9 },
-      { type: 'imbalance', frac: 0.40, pullDir: 1, strength: 0.82 },
-      { type: 'narrow',    frac: 0.50, gapRatio: 0.52 },
-      { type: 'wire',      frac: 0.60, side: 1 },
-      { type: 'barrier',   frac: 0.70, speed: 2.55, widthRatio: 0.42 },
-      { type: 'imbalance', frac: 0.79, pullDir: -1, strength: 0.86 },
-      { type: 'tension',   frac: 0.87, duration: 2.4, tolerance: 9 },
-      { type: 'narrow',    frac: 0.94, gapRatio: 0.54 }
+      { type: 'wire',      frac: 0.08, side: -1 },
+      { type: 'barrier',   frac: 0.16, speed: 2.35, widthRatio: 0.42 },
+      { type: 'tension',   frac: 0.25, duration: 2.4, tolerance: 9 },
+      { type: 'imbalance', frac: 0.34, pullDir: 1, strength: 0.80 },
+      { type: 'narrow',    frac: 0.43, gapRatio: 0.52 },
+      { type: 'wire',      frac: 0.52, side: 1 },
+      { type: 'barrier',   frac: 0.60, speed: 2.65, widthRatio: 0.42 },
+      { type: 'tension',   frac: 0.68, duration: 2.4, tolerance: 9 },
+      { type: 'imbalance', frac: 0.76, pullDir: -1, strength: 0.86 },
+      { type: 'wire',      frac: 0.83, side: -1 },
+      { type: 'barrier',   frac: 0.89, speed: 2.85, widthRatio: 0.40 },
+      { type: 'tension',   frac: 0.94, duration: 2.4, tolerance: 9 }
     ]
   };
 
@@ -1696,30 +1712,67 @@
           ctx.restore();
         });
       } else {
-        // Level 3: Copper Overdrive Amplifier Plate & Coiled Inductor Ring
-        ctx.strokeStyle = th.soundboardEdge;
-        ctx.lineWidth = 2.5;
+        // Level 3: Copper Overdrive Bay — Counter-rotating Inductor Gears, Tesla Arcs & VU Ring
+        const spinRate = 0.4 + envState.speedRatio * 1.1;
+
+        // Outer radial power VU arc
+        ctx.strokeStyle = 'rgba(255, 157, 102, 0.24)';
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.88, Math.PI * 0.75, Math.PI * 2.25);
         ctx.stroke();
 
-        ctx.save();
-        ctx.rotate(timeSec * 0.25);
-        ctx.setLineDash([14, 10]);
         ctx.strokeStyle = th.voltageColor;
-        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.88, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * (0.25 + envState.speedRatio * 0.75));
         ctx.stroke();
+
+        // Outer clockwise copper gear ring
+        ctx.save();
+        ctx.rotate(timeSec * spinRate);
+        ctx.setLineDash([14, 10]);
+        ctx.strokeStyle = th.soundboardEdge;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.64, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
 
-        // Central brass bolt emblem
-        ctx.fillStyle = '#18100c';
+        // Inner counter-rotating gold coil ring
+        ctx.save();
+        ctx.rotate(-timeSec * spinRate * 1.6);
+        ctx.setLineDash([8, 12]);
+        ctx.strokeStyle = '#f7d279';
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // High-voltage Tesla spark arcs across the capacitor core
+        ctx.save();
+        ctx.strokeStyle = '#ffefbe';
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.38 + 0.45 * Math.abs(Math.sin(timeSec * 14));
+        for (let a = 0; a < 3; a++) {
+          const ang = (a / 3) * Math.PI * 2 + timeSec * 1.8;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(ang + 0.16) * r * 0.24, Math.sin(ang + 0.16) * r * 0.24);
+          ctx.lineTo(Math.cos(ang) * r * 0.40, Math.sin(ang) * r * 0.40);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Central overdrive capacitor core
+        ctx.fillStyle = '#140a07';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = th.voltageColor;
-        ctx.globalAlpha = 0.45 + 0.35 * Math.sin(timeSec * 4.5);
+        ctx.globalAlpha = 0.55 + 0.35 * Math.sin(timeSec * 6.5);
         ctx.beginPath();
         ctx.arc(0, 0, r * 0.11, 0, Math.PI * 2);
         ctx.fill();
@@ -2577,8 +2630,10 @@
       this.flashTimer = 0;
       this.tensionChallenge = null; // Active rapid potentiometer repositioning challenge
 
-      // Phase 9: Level 1 Beginner Workshop Interactive Tutorial
+      // Phase 9 & 11: Tutorial & Finale Finish-Line Sequence
       this.tutorial = { active: false, step: 0, hold: 0, doneTimer: 0, dismissed: false };
+      this.finaleTriggered = false;
+      this.confetti = [];
 
       // FX Pools (workshop embers, acoustic string vibration, skid marks, sparks, popups)
       this.skidMarks = [];
@@ -2705,6 +2760,18 @@
         btnFinishNext: document.getElementById('btn-finish-next'),
         btnFinishReplay: document.getElementById('btn-finish-replay'),
         btnFinishMenu: document.getElementById('btn-finish-menu'),
+
+        // Phase 11 Special Master Luthier Victory Screen
+        modalVictory: document.getElementById('modal-victory'),
+        victoryRank: document.getElementById('victory-rank'),
+        victoryPos: document.getElementById('victory-pos'),
+        victoryScore: document.getElementById('victory-score'),
+        victoryCombo: document.getElementById('victory-combo'),
+        victoryBest: document.getElementById('victory-best'),
+        victoryBalanceTime: document.getElementById('victory-balance-time'),
+        btnVictoryReplay: document.getElementById('btn-victory-replay'),
+        btnVictoryLevels: document.getElementById('btn-victory-levels'),
+        btnVictoryMenu: document.getElementById('btn-victory-menu'),
 
         trackCardsContainer: document.getElementById('track-cards-container'),
         settingAudioEnabled: document.getElementById('setting-audio-enabled'),
@@ -2879,10 +2946,13 @@
 
       this.dom.loadingScreen.classList.toggle('is-active', newState === 'loading');
       this.dom.mainMenu.classList.toggle('is-active', newState === 'menu');
-      this.dom.gameHud.classList.toggle('is-active', newState === 'racing' || newState === 'paused' || newState === 'finished');
+      this.dom.gameHud.classList.toggle('is-active', newState === 'racing' || newState === 'paused' || newState === 'finished' || newState === 'victory');
       this.dom.pauseMenu.classList.toggle('is-active', newState === 'paused');
       if (this.dom.modalFinish) {
         this.dom.modalFinish.classList.toggle('is-active', newState === 'finished');
+      }
+      if (this.dom.modalVictory) {
+        this.dom.modalVictory.classList.toggle('is-active', newState === 'victory');
       }
       if (this.dom.standbyScreen) {
         this.dom.standbyScreen.classList.toggle('is-active', newState === 'standby');
@@ -2925,14 +2995,18 @@
       if (trackId === 'rosewood') return true;
       const done = Array.isArray(this.settings.completedLevels) ? this.settings.completedLevels : [];
       if (trackId === 'spruce') return done.includes('rosewood');
-      return true;
+      if (trackId === 'brass') return done.includes('spruce');
+      return false;
     }
 
     startRace(explicitTrackId) {
       const targetId = explicitTrackId || this.activeTrack.id;
       if (!this.isTrackUnlocked(targetId)) {
         this.audio.comboBreak();
-        this.showToast('Complete Level 1 (Beginner Workshop) to unlock Level 2!');
+        const reqMsg = targetId === 'brass'
+          ? 'Complete Level 2 (Advanced Workshop) to unlock Level 3!'
+          : 'Complete Level 1 (Beginner Workshop) to unlock Level 2!';
+        this.showToast(reqMsg);
         return false;
       }
       if (explicitTrackId) {
@@ -2944,6 +3018,8 @@
       this.skidMarks.length = 0;
       this.particles.length = 0;
       this.floatingTexts.length = 0;
+      this.confetti.length = 0;
+      this.finaleTriggered = false;
       this.motors.optimalBand = this.activeTrack.optimalBand || 0.10;
       this.motors.reset();
       this.playerCar.maxSpeed = this.activeTrack.playerMaxSpeed || 485;
@@ -3160,8 +3236,13 @@
           this.playerCar.vx += Math.cos(this.playerCar.angle) * boost;
           this.playerCar.vy += Math.sin(this.playerCar.angle) * boost;
           this.spawnSparkBurst(this.playerCar.x, this.playerCar.y, 12, '#82edc5');
-          this.awardComboEvent(2, 300, 'HARMONIC!', 4.0, 'tension_resolve');
-          this.showToast('Harmonic resolved! +4.0s & Speed surge');
+          if (ch.isFinale) {
+            this.awardComboEvent(3, 1500, 'GRAND FINALE!', 5.0, 'tension_resolve');
+            this.showToast('FINAL HARMONIC LOCKED! +1,500!');
+          } else {
+            this.awardComboEvent(2, 300, 'HARMONIC!', 4.0, 'tension_resolve');
+            this.showToast('Harmonic resolved! +4.0s & Speed surge');
+          }
           this.updateTensionUI();
           return;
         }
@@ -3383,16 +3464,80 @@
       }
     }
 
+    spawnVictoryConfetti() {
+      const colors = ['#f7d279', '#8bf0ca', '#ff9d66', '#ecc2ff', '#fff2cf'];
+      this.confetti = [];
+      for (let i = 0; i < 64; i++) {
+        this.confetti.push({
+          x: Math.random(),
+          y: -0.05 - Math.random() * 0.45,
+          vx: (Math.random() - 0.5) * 0.08,
+          vy: 0.16 + Math.random() * 0.24,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 6,
+          size: 4 + Math.random() * 5,
+          color: colors[i % colors.length]
+        });
+      }
+    }
+
+    computeMasterRating() {
+      const score = this.comboSys.score;
+      const bal = this.motors.getAverageBalancePct();
+      if (this.racePosition === 1 && bal >= 75 && score >= 4000) return 'GRAND MASTER LUTHIER';
+      if (bal >= 62 || score >= 2500) return 'VIRTUOSO LUTHIER';
+      return 'MASTER CHALLENGER';
+    }
+
     finishRace(reason) {
       this.finishReason = reason || 'completed';
       const isTimeout = this.finishReason === 'timeout';
+      const isGrandFinaleWin = !isTimeout && this.activeTrack.id === 'brass';
+
       if (isTimeout) {
         this.audio.tensionFail();
         this.setFlash('shock');
+      } else if (isGrandFinaleWin) {
+        this.audio.grandVictoryFanfare();
+        this.pluckStrings(1.4);
+        this.setFlash('resolve');
+        this.spawnVictoryConfetti();
       } else {
         this.audio.finishFanfare();
         this.pluckStrings(1.3);
       }
+
+      if (!isTimeout) {
+        if (!Array.isArray(this.settings.completedLevels)) this.settings.completedLevels = [];
+        const hadL1 = this.settings.completedLevels.includes('rosewood');
+        const hadL2 = this.settings.completedLevels.includes('spruce');
+        if (!this.settings.completedLevels.includes(this.activeTrack.id)) {
+          this.settings.completedLevels.push(this.activeTrack.id);
+          StorageService.save(this.settings);
+          this.buildTrackCards();
+        }
+        if (!hadL1 && this.activeTrack.id === 'rosewood') {
+          this.showToast('Level 2 — Advanced Workshop UNLOCKED!');
+        } else if (!hadL2 && this.activeTrack.id === 'spruce') {
+          this.showToast('Level 3 — Master Luthier Challenge UNLOCKED!');
+        }
+      }
+
+      if (isGrandFinaleWin && this.dom.modalVictory) {
+        if (this.dom.toast) this.dom.toast.classList.remove('is-visible');
+        if (this.dom.victoryRank) this.dom.victoryRank.textContent = this.computeMasterRating();
+        if (this.dom.victoryPos) this.dom.victoryPos.textContent = this.formatOrdinal(this.racePosition);
+        if (this.dom.victoryScore) this.dom.victoryScore.textContent = this.comboSys.score.toLocaleString();
+        if (this.dom.victoryCombo) this.dom.victoryCombo.textContent = this.comboSys.maxCombo + '\u00D7';
+        if (this.dom.victoryBest) this.dom.victoryBest.textContent = formatRaceTime(this.bestLap);
+        if (this.dom.victoryBalanceTime) {
+          this.dom.victoryBalanceTime.textContent =
+            this.motors.getAverageBalancePct() + '% \u00B7 ' + formatRaceTime(this.raceTimer);
+        }
+        this.setState('victory');
+        return;
+      }
+
       if (this.dom.finishKicker) {
         this.dom.finishKicker.textContent = isTimeout
           ? 'COUNTDOWN EXPIRED'
@@ -3402,18 +3547,6 @@
         this.dom.finishTitle.textContent = isTimeout
           ? 'TIME UP!'
           : ('LEVEL ' + this.activeTrack.level + ' COMPLETED!');
-      }
-      if (!isTimeout) {
-        if (!Array.isArray(this.settings.completedLevels)) this.settings.completedLevels = [];
-        const wasUnlockedL2 = this.settings.completedLevels.includes('rosewood');
-        if (!this.settings.completedLevels.includes(this.activeTrack.id)) {
-          this.settings.completedLevels.push(this.activeTrack.id);
-          StorageService.save(this.settings);
-          this.buildTrackCards();
-        }
-        if (!wasUnlockedL2 && this.activeTrack.id === 'rosewood') {
-          this.showToast('Level 2 — Advanced Workshop UNLOCKED!');
-        }
       }
       if (this.dom.finishPos) this.dom.finishPos.textContent = this.formatOrdinal(this.racePosition);
       if (this.dom.finishScore) this.dom.finishScore.textContent = this.comboSys.score.toLocaleString();
@@ -3457,7 +3590,10 @@
             void card.offsetWidth;
             card.classList.add('is-locked-shake');
           }
-          this.showToast('Locked — Complete Level 1 (Beginner Workshop) first!');
+          const reqText = trackId === 'brass'
+            ? 'Locked — Complete Level 2 (Advanced Workshop) first!'
+            : 'Locked — Complete Level 1 (Beginner Workshop) first!';
+          this.showToast(reqText);
         }
         return false;
       }
@@ -3796,6 +3932,24 @@
       }
       if (this.dom.btnFinishMenu) {
         this.dom.btnFinishMenu.addEventListener('click', () => {
+          this.audio.click();
+          this.closeModal();
+          this.setState('menu');
+        });
+      }
+
+      if (this.dom.btnVictoryReplay) {
+        this.dom.btnVictoryReplay.addEventListener('click', () => this.startRace('brass'));
+      }
+      if (this.dom.btnVictoryLevels) {
+        this.dom.btnVictoryLevels.addEventListener('click', () => {
+          this.audio.click();
+          this.setState('menu');
+          this.openModal('modal-tracks');
+        });
+      }
+      if (this.dom.btnVictoryMenu) {
+        this.dom.btnVictoryMenu.addEventListener('click', () => {
           this.audio.click();
           this.closeModal();
           this.setState('menu');
@@ -4221,6 +4375,29 @@
           }
         }
 
+        // Phase 11: Final Finish-Line Harmonic Sprint on Lap 3 of Master Luthier Challenge
+        if (
+          this.activeTrack.id === 'brass' &&
+          this.lap === (this.activeTrack.laps || TOTAL_LAPS) &&
+          !this.finaleTriggered &&
+          nearest.progress >= 0.72
+        ) {
+          this.finaleTriggered = true;
+          this.tensionChallenge = {
+            targetPct: Math.random() < 0.5 ? 28 : 72,
+            tolerance: 12,
+            duration: 3.2,
+            remaining: 3.2,
+            holdTime: 0,
+            locking: false,
+            isFinale: true
+          };
+          this.audio.tensionAlert();
+          this.pluckStrings(1.4);
+          this.showToast('FINAL SPRINT — Lock the Harmonic!');
+          this.updateTensionUI();
+        }
+
         // Monotonic checkpoint gating & continuous race progress (0..100%)
         if (nearest.progress > 0.35 && nearest.progress < 0.72) {
           this.playerCar.checkpointHit = true;
@@ -4328,6 +4505,19 @@
         ft.y -= 42 * dt;
         ft.life -= dt;
         if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+      }
+
+      if (this.state === 'victory' && this.confetti.length) {
+        for (let i = 0; i < this.confetti.length; i++) {
+          const cf = this.confetti[i];
+          cf.x += cf.vx * dt;
+          cf.y += cf.vy * dt;
+          cf.rot += cf.vrot * dt;
+          if (cf.y > 1.08) {
+            cf.y = -0.06;
+            cf.x = Math.random();
+          }
+        }
       }
 
       // Decay acoustic string vibration & drift warm workshop motes
@@ -4508,7 +4698,7 @@
       const h = this.viewH;
       const th = this.activeTrack.theme;
 
-      const racing = this.state === 'racing' || this.state === 'paused' || this.state === 'finished';
+      const racing = this.state === 'racing' || this.state === 'paused' || this.state === 'finished' || this.state === 'victory';
       const envState = {
         racing,
         fxEnabled: this.settings.fxEnabled,
@@ -4620,6 +4810,21 @@
       this.activeTrack.environment.renderOverlays(ctx, this.elapsed, this.settings.fxEnabled);
 
       ctx.restore();
+
+      // Screen-space victory confetti celebration
+      if (this.state === 'victory' && this.confetti.length) {
+        ctx.save();
+        for (let i = 0; i < this.confetti.length; i++) {
+          const cf = this.confetti[i];
+          ctx.save();
+          ctx.translate(cf.x * w, cf.y * h);
+          ctx.rotate(cf.rot);
+          ctx.fillStyle = cf.color;
+          ctx.fillRect(-cf.size * 0.5, -cf.size * 0.3, cf.size, cf.size * 0.6);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
 
       // Screen-space acoustic workshop strings, oscilloscope & drifting motes
       if (this.settings.fxEnabled) {
