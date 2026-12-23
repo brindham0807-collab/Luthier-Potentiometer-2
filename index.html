@@ -25,7 +25,7 @@
       <div class="loading-card">
         <div class="serial-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          CHASSIS G0554 &middot; PHASE 16 BUILD
+          CHASSIS G0554 &middot; PHASE 17 BUILD
         </div>
 
         <!-- Animated Rotary Potentiometer Progress Dial -->
@@ -144,6 +144,13 @@
               <span class="btn-hint">LVL 1</span>
             </button>
 
+            <!-- Continue Playing (Shown when progress exists) -->
+            <button id="btn-continue-menu" type="button" class="btn btn-continue menu-stagger is-hidden">
+              <span class="btn-icon" aria-hidden="true">&#9193;</span>
+              <span id="btn-continue-label" class="btn-label">CONTINUE PLAYING</span>
+              <span id="btn-continue-hint" class="btn-hint">LVL 2</span>
+            </button>
+
             <!-- 3. Level Selection -->
             <button id="btn-tracks" type="button" class="btn btn-secondary menu-stagger">
               <span class="btn-icon" aria-hidden="true">&#9678;</span>
@@ -178,7 +185,7 @@
           </nav>
 
           <div class="menu-panel-footer menu-stagger">
-            <span class="version-tag">v1.5.0 &middot; Phase 16 Audio</span>
+            <span class="version-tag">v1.6.0 &middot; Phase 17 Pause &amp; Restart</span>
             <div class="quick-actions">
               <button id="btn-footer-audio" type="button" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
                 <span id="audio-icon-glyph" aria-hidden="true">&#128266;</span>
@@ -490,18 +497,36 @@
             <h2>RACE PAUSED</h2>
           </div>
         </div>
+        <div class="pause-snapshot" aria-live="polite">
+          <div class="pause-snap-item">
+            <span class="hud-label">LEVEL</span>
+            <span id="pause-level" class="pause-snap-val">LVL 1</span>
+          </div>
+          <div class="pause-snap-item">
+            <span class="hud-label">TIME LEFT</span>
+            <span id="pause-time" class="pause-snap-val mono">90.0s</span>
+          </div>
+          <div class="pause-snap-item">
+            <span class="hud-label">SCORE</span>
+            <span id="pause-score" class="pause-snap-val mono">0</span>
+          </div>
+          <div class="pause-snap-item">
+            <span class="hud-label">PROGRESS</span>
+            <span id="pause-progress" class="pause-snap-val mono">0%</span>
+          </div>
+        </div>
         <div class="pause-actions">
           <button id="btn-resume" type="button" class="btn btn-primary">
-            <span class="btn-label">RESUME RACE</span>
+            <span class="btn-label">&#9654; RESUME GAME</span>
           </button>
           <button id="btn-restart-race" type="button" class="btn btn-secondary">
-            <span class="btn-label">RESTART LEVEL</span>
+            <span class="btn-label">&#x21BA; RESTART LEVEL</span>
           </button>
           <button id="btn-pause-settings" type="button" class="btn btn-secondary">
             <span class="btn-label">SETTINGS</span>
           </button>
           <button id="btn-return-menu" type="button" class="btn btn-ghost">
-            <span class="btn-label">&larr; BACK TO MENU</span>
+            <span class="btn-label">&larr; RETURN TO MAIN MENU</span>
           </button>
         </div>
       </div>

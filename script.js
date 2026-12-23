@@ -3052,6 +3052,13 @@
         menuTrackName: document.getElementById('menu-track-name'),
         menuFpsPill: document.getElementById('menu-fps-pill'),
         btnPlay: document.getElementById('btn-play'),
+        btnContinueMenu: document.getElementById('btn-continue-menu'),
+        btnContinueLabel: document.getElementById('btn-continue-label'),
+        btnContinueHint: document.getElementById('btn-continue-hint'),
+        pauseLevel: document.getElementById('pause-level'),
+        pauseTime: document.getElementById('pause-time'),
+        pauseScore: document.getElementById('pause-score'),
+        pauseProgress: document.getElementById('pause-progress'),
         btnTracks: document.getElementById('btn-tracks'),
         btnSettings: document.getElementById('btn-settings'),
         btnControls: document.getElementById('btn-controls'),
@@ -3335,10 +3342,15 @@
 
       if (newState === 'menu') {
         this.audio.setMusicMode('menu', 1);
+        this.updateContinueButton();
       } else if (newState === 'racing') {
         this.audio.setMusicMode('racing', this.activeTrack.level);
       } else {
         this.audio.setMusicMode('off');
+      }
+
+      if (newState === 'paused') {
+        this.updatePauseSnapshot();
       }
 
       if (newState !== 'racing') {
@@ -4287,6 +4299,51 @@
       });
     }
 
+    getContinueTrack() {
+      const done = Array.isArray(this.settings.completedLevels) ? this.settings.completedLevels : [];
+      if (done.length === 0) return null;
+      // Pick the first unlocked uncompleted level, else highest unlocked level
+      const nextUnfinished = this.tracks.find((t) => this.isTrackUnlocked(t.id) && !done.includes(t.id));
+      return nextUnfinished || this.tracks[this.tracks.length - 1];
+    }
+
+    updateContinueButton() {
+      if (!this.dom.btnContinueMenu) return;
+      const target = this.getContinueTrack();
+      this.dom.btnContinueMenu.classList.toggle('is-hidden', !target);
+      if (target) {
+        if (this.dom.btnContinueHint) this.dom.btnContinueHint.textContent = 'LVL ' + target.level;
+        if (this.dom.btnContinueLabel) {
+          this.dom.btnContinueLabel.textContent =
+            this.settings.completedLevels.includes(target.id) ? 'CONTINUE PLAYING' : 'CONTINUE PLAYING';
+        }
+      }
+    }
+
+    updatePauseSnapshot() {
+      if (this.dom.pauseLevel) this.dom.pauseLevel.textContent = 'LVL ' + this.activeTrack.level;
+      if (this.dom.pauseTime) this.dom.pauseTime.textContent = Math.max(0, this.countdown).toFixed(1) + 's';
+      if (this.dom.pauseScore) this.dom.pauseScore.textContent = this.comboSys.score.toLocaleString();
+      if (this.dom.pauseProgress) this.dom.pauseProgress.textContent = Math.round(this.raceProgress * 100) + '%';
+    }
+
+    togglePause() {
+      if (this.state === 'racing') {
+        this.audio.click();
+        this.setState('paused');
+      } else if (this.state === 'paused') {
+        this.closeModal();
+        this.audio.confirm();
+        this.setState('racing');
+      }
+    }
+
+    restartLevel() {
+      this.closeModal();
+      this.startRace(this.activeTrack.id);
+      this.showToast('Level ' + this.activeTrack.level + ' restarted — progress preserved');
+    }
+
     applySettingsToUI() {
       this.dom.settingAudioEnabled.checked = this.settings.audioEnabled;
       this.dom.settingVolume.value = String(this.settings.volume);
@@ -4347,6 +4404,13 @@
     bindEvents() {
       window.addEventListener('resize', () => this.handleResize());
 
+      // Phase 17: Auto-pause safely if player switches tabs during a race
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.state === 'racing') {
+          this.setState('paused');
+        }
+      });
+
       // Phase 16: Strictly unlock Web Audio ONLY after the first real user gesture
       const unlockAudioOnce = () => {
         this.audio.unlock();
@@ -4361,6 +4425,12 @@
 
       // Main menu buttons (Start Game opens Level 1 directly)
       this.dom.btnPlay.addEventListener('click', () => this.startRace('rosewood'));
+      if (this.dom.btnContinueMenu) {
+        this.dom.btnContinueMenu.addEventListener('click', () => {
+          const target = this.getContinueTrack() || this.tracks[0];
+          this.startRace(target.id);
+        });
+      }
       this.dom.btnTracks.addEventListener('click', () => {
         this.audio.click();
         this.pluckStrings(0.5);
@@ -4553,24 +4623,15 @@
 
       // HUD & Pause buttons
       this.dom.hudBtnReset.addEventListener('click', () => this.resetPlayerPosition());
-      this.dom.hudBtnPause.addEventListener('click', () => {
-        if (this.state === 'racing') {
-          this.audio.click();
-          this.setState('paused');
-        }
-      });
+      this.dom.hudBtnPause.addEventListener('click', () => this.togglePause());
       this.dom.hudBtnMenu.addEventListener('click', () => {
         this.audio.click();
         this.closeModal();
         this.setState('menu');
       });
 
-      this.dom.btnResume.addEventListener('click', () => {
-        this.audio.confirm();
-        this.closeModal();
-        this.setState('racing');
-      });
-      this.dom.btnRestartRace.addEventListener('click', () => this.startRace());
+      this.dom.btnResume.addEventListener('click', () => this.togglePause());
+      this.dom.btnRestartRace.addEventListener('click', () => this.restartLevel());
       this.dom.btnPauseSettings.addEventListener('click', () => {
         this.audio.click();
         this.openModal('modal-settings');
