@@ -38,6 +38,28 @@
       accent: '#d89b3c',
       voltageColor: '#f4c872',
       surface: '#2a221c',
+      theme: {
+        bgCenter: '#2b1b11',
+        bgMid: '#1b110b',
+        bgEdge: '#0f0a06',
+        plankBase: '#331f13',
+        plankAlt: '#2b1a10',
+        plankGrain: 'rgba(244, 200, 114, 0.045)',
+        matBg: 'rgba(54, 34, 20, 0.55)',
+        matGrid: 'rgba(216, 155, 60, 0.09)',
+        wallColor: '#4c2c18',
+        railColor: '#c9933b',
+        wirePrimary: '#d89b3c',
+        wireSecondary: '#c86d3b',
+        lampColor: 'rgba(255, 214, 138, 0.16)',
+        infieldStyle: 'rosette',
+        soundboardTint: '#59361f',
+        soundboardEdge: '#d89b3c',
+        beaconColor: '#f4c872',
+        motorGlow: '#f4c872',
+        benchTint: '#472a17',
+        subtitle: 'Rosewood Acoustic Bench'
+      },
       controlPoints: [
         [-420, -250], [0, -290], [430, -240],
         [560, 0], [420, 250], [40, 260],
@@ -54,7 +76,29 @@
       description: 'Rhythmic S-curves inspired by acoustic bracing and crisp fret spacing.',
       accent: '#4fb08d',
       voltageColor: '#72e6bc',
-      surface: '#25211d',
+      surface: '#232421',
+      theme: {
+        bgCenter: '#1f261e',
+        bgMid: '#151a15',
+        bgEdge: '#0b0e0c',
+        plankBase: '#283024',
+        plankAlt: '#22281f',
+        plankGrain: 'rgba(160, 224, 190, 0.04)',
+        matBg: 'rgba(24, 48, 39, 0.56)',
+        matGrid: 'rgba(79, 176, 141, 0.1)',
+        wallColor: '#3a4232',
+        railColor: '#4fb08d',
+        wirePrimary: '#4fb08d',
+        wireSecondary: '#d8b46c',
+        lampColor: 'rgba(130, 232, 196, 0.14)',
+        infieldStyle: 'fholes',
+        soundboardTint: '#4b4630',
+        soundboardEdge: '#6ccfa9',
+        beaconColor: '#72e6bc',
+        motorGlow: '#72e6bc',
+        benchTint: '#3e3524',
+        subtitle: 'Spruce Resonance Lab'
+      },
       controlPoints: [
         [-520, -260], [-140, -320], [180, -140],
         [490, -280], [640, 30], [400, 260],
@@ -72,7 +116,29 @@
       description: 'Tight hairpin chicanes linked by long flat-out copper straights.',
       accent: '#c86d3b',
       voltageColor: '#ff9d66',
-      surface: '#221c18',
+      surface: '#211b18',
+      theme: {
+        bgCenter: '#2b1913',
+        bgMid: '#180f0c',
+        bgEdge: '#0b0706',
+        plankBase: '#241814',
+        plankAlt: '#1d1310',
+        plankGrain: 'rgba(235, 134, 82, 0.05)',
+        matBg: 'rgba(54, 24, 16, 0.52)',
+        matGrid: 'rgba(200, 109, 59, 0.1)',
+        wallColor: '#4c2618',
+        railColor: '#d47c44',
+        wirePrimary: '#e07a42',
+        wireSecondary: '#f4c872',
+        lampColor: 'rgba(255, 160, 96, 0.16)',
+        infieldStyle: 'copperplate',
+        soundboardTint: '#3b2016',
+        soundboardEdge: '#e07a42',
+        beaconColor: '#ff8a52',
+        motorGlow: '#ff9d66',
+        benchTint: '#331d16',
+        subtitle: 'Copper Overdrive Bay'
+      },
       controlPoints: [
         [-580, -260], [-180, -360], [280, -340],
         [660, -180], [580, 80], [220, 40],
@@ -222,10 +288,12 @@
       this.accent = blueprint.accent;
       this.voltageColor = blueprint.voltageColor || blueprint.accent;
       this.surface = blueprint.surface;
+      this.theme = blueprint.theme;
       this.samples = this.buildSpline(blueprint.controlPoints, 28);
       this.totalLength = 0;
       this.bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
       this.computeMetrics();
+      this.environment = new WorkshopEnvironment(this);
     }
 
     buildSpline(points, subdivisions) {
@@ -353,123 +421,139 @@
       ctx.closePath();
     }
 
-    renderWorld(ctx, timeSec) {
+    renderWorld(ctx, timeSec, envState) {
       const w = this.trackWidth;
-      const centerX = (this.bounds.minX + this.bounds.maxX) * 0.5;
-      const centerY = (this.bounds.minY + this.bounds.maxY) * 0.5;
-
-      // Subtle luthier acoustic rosette compass inlay centered on the blueprint
-      ctx.save();
-      ctx.translate(centerX, centerY);
-      ctx.rotate(timeSec * 0.015);
-      ctx.strokeStyle = 'rgba(216, 155, 60, 0.08)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 140, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.setLineDash([6, 10]);
-      ctx.strokeStyle = 'rgba(216, 155, 60, 0.11)';
-      ctx.beginPath();
-      ctx.arc(0, 0, 118, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 124, Math.sin(a) * 124);
-        ctx.lineTo(Math.cos(a) * 150, Math.sin(a) * 150);
-        ctx.strokeStyle = i % 3 === 0 ? 'rgba(244, 200, 114, 0.2)' : 'rgba(216, 155, 60, 0.09)';
-        ctx.stroke();
-      }
-      ctx.restore();
+      const th = this.theme;
+      const half = w * 0.5;
 
       // Drop shadow under track bed
       ctx.save();
-      ctx.translate(0, 12);
+      ctx.translate(0, 14);
       this.tracePath(ctx);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.lineWidth = w + 40;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.52)';
+      ctx.lineWidth = w + 54;
       ctx.stroke();
       ctx.restore();
 
-      // Outer mahogany workbench shoulder
+      // Outer beveled wooden workshop wall / shoulder
       this.tracePath(ctx);
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#362317';
-      ctx.lineWidth = w + 32;
+      ctx.strokeStyle = th.wallColor;
+      ctx.lineWidth = w + 42;
       ctx.stroke();
 
-      // Brushed brass barrier trim
+      // Subtle outer brass barrier rail
       this.tracePath(ctx);
-      ctx.strokeStyle = '#9c6e29';
-      ctx.lineWidth = w + 14;
+      ctx.strokeStyle = th.railColor;
+      ctx.lineWidth = w + 20;
       ctx.stroke();
 
-      // Animated curb ticks (fretboard marker feel)
+      // Dark inner trough separating rail from curbs
       this.tracePath(ctx);
-      ctx.strokeStyle = '#1b140f';
-      ctx.lineWidth = w + 6;
+      ctx.strokeStyle = '#140f0b';
+      ctx.lineWidth = w + 12;
       ctx.stroke();
 
+      // Alternating high-contrast fret-marker apex curbs
       ctx.save();
       this.tracePath(ctx);
-      ctx.setLineDash([22, 22]);
-      ctx.strokeStyle = this.accent;
-      ctx.globalAlpha = 0.65;
-      ctx.lineWidth = w + 6;
+      ctx.setLineDash([24, 24]);
+      ctx.strokeStyle = th.railColor;
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = w + 10;
+      ctx.stroke();
+      ctx.setLineDash([24, 24]);
+      ctx.lineDashOffset = 24;
+      ctx.strokeStyle = '#efe0c6';
+      ctx.globalAlpha = 0.72;
       ctx.stroke();
       ctx.restore();
 
-      // Main dark ebony asphalt surface
+      // Main dark ebony/slate asphalt surface
       this.tracePath(ctx);
       ctx.strokeStyle = this.surface;
       ctx.lineWidth = w - 6;
       ctx.stroke();
 
-      // Subtle inner racing groove
+      // Crisp inner & outer track edge boundary lines (offset visually via double stroke)
       this.tracePath(ctx);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
-      ctx.lineWidth = w * 0.48;
+      ctx.strokeStyle = 'rgba(241, 228, 204, 0.14)';
+      ctx.lineWidth = w - 16;
       ctx.stroke();
 
-      // Centerline dashed copper trace
+      this.tracePath(ctx);
+      ctx.strokeStyle = this.surface;
+      ctx.lineWidth = w - 20;
+      ctx.stroke();
+
+      // Subtle darker rubber racing groove
+      this.tracePath(ctx);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.lineWidth = w * 0.44;
+      ctx.stroke();
+
+      // Centerline copper fret-trace
       ctx.save();
       this.tracePath(ctx);
-      ctx.setLineDash([20, 26]);
-      ctx.strokeStyle = 'rgba(241, 228, 204, 0.2)';
-      ctx.lineWidth = 2.5;
+      ctx.setLineDash([18, 28]);
+      ctx.strokeStyle = 'rgba(241, 228, 204, 0.22)';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
       ctx.restore();
 
-      // Start / Finish Fret-Line Gantry
+      // Start / Finish Fret-Line Gantry with illuminated race lamps
       const start = this.samples[0];
       const angle = Math.atan2(start.ty, start.tx);
       ctx.save();
       ctx.translate(start.x, start.y);
       ctx.rotate(angle);
 
-      const half = (w - 8) * 0.5;
+      const lineHalf = (w - 10) * 0.5;
       const rows = 2;
       const cols = 10;
       const cellW = 11;
-      const cellH = (half * 2) / cols;
+      const cellH = (lineHalf * 2) / cols;
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const isLight = (r + c) % 2 === 0;
-          ctx.fillStyle = isLight ? 'rgba(241, 228, 204, 0.92)' : 'rgba(20, 14, 10, 0.92)';
-          ctx.fillRect(-cellW + r * cellW, -half + c * cellH, cellW, cellH);
+          ctx.fillStyle = isLight ? 'rgba(245, 232, 206, 0.94)' : 'rgba(18, 13, 10, 0.94)';
+          ctx.fillRect(-cellW + r * cellW, -lineHalf + c * cellH, cellW, cellH);
         }
       }
 
-      // Twin brass gantry posts
+      // Twin brass gantry bridge posts + overhead light bar shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(-8, -lineHalf - 24, 16, (lineHalf + 24) * 2);
+
+      // Re-draw checkered line crisp on top of light shadow edge
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const isLight = (r + c) % 2 === 0;
+          ctx.fillStyle = isLight ? 'rgba(245, 232, 206, 0.95)' : 'rgba(18, 13, 10, 0.95)';
+          ctx.fillRect(-cellW + r * cellW, -lineHalf + c * cellH, cellW, cellH);
+        }
+      }
+
+      // Brass gantry stanchions
       ctx.fillStyle = '#d89b3c';
-      ctx.fillRect(-6, -half - 18, 12, 14);
-      ctx.fillRect(-6, half + 4, 12, 14);
+      ctx.strokeStyle = '#1a120b';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-9, -half - 24, 18, 18);
+      ctx.strokeRect(-9, -half - 24, 18, 18);
+      ctx.fillRect(-9, half + 6, 18, 18);
+      ctx.strokeRect(-9, half + 6, 18, 18);
+
+      // Live pulsing status LEDs on gantry towers
+      const ledPulse = 0.65 + 0.35 * Math.sin(timeSec * 5.2);
+      ctx.fillStyle = envState && envState.racing ? '#4fb08d' : th.beaconColor;
+      ctx.globalAlpha = ledPulse;
+      ctx.beginPath();
+      ctx.arc(0, -half - 15, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, half + 15, 4.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -530,6 +614,911 @@
       ctx.arc(this.samples[0].x, this.samples[0].y, 4.5 / scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     ACOUSTIC WORKSHOP ENVIRONMENT (BENCHES, WIRING, MOTORS, POT DECK & LIGHTS)
+     ------------------------------------------------------------------------ */
+  class WorkshopEnvironment {
+    constructor(track) {
+      this.track = track;
+      this.theme = track.theme;
+      this.benches = [];
+      this.equipment = [];
+      this.junctions = [];
+      this.wires = [];
+      this.cornerMarkers = [];
+      this.lamps = [];
+      this.infieldSpot = { x: 0, y: 0, radius: 120 };
+      this.motorBay = { x: 0, y: 0, w: 228, h: 104 };
+      this.potDeck = { x: 0, y: 0, w: 214, h: 104 };
+      this.motorPhase = 0;
+      this.buildLayout();
+    }
+
+    findClearSpot(targetX, targetY, minClearance) {
+      const t = this.track;
+      if (t.findClosestSample(targetX, targetY).dist >= minClearance) {
+        return { x: targetX, y: targetY };
+      }
+      // Spiral search outward until clear of the racing asphalt
+      for (let r = 30; r <= 420; r += 30) {
+        for (let a = 0; a < 16; a++) {
+          const ang = (a / 16) * Math.PI * 2;
+          const px = targetX + Math.cos(ang) * r;
+          const py = targetY + Math.sin(ang) * r;
+          if (t.findClosestSample(px, py).dist >= minClearance) {
+            return { x: px, y: py };
+          }
+        }
+      }
+      return { x: targetX, y: targetY - minClearance };
+    }
+
+    buildLayout() {
+      const t = this.track;
+      const b = t.bounds;
+      const cx = (b.minX + b.maxX) * 0.5;
+      const cy = (b.minY + b.maxY) * 0.5;
+      const hw = t.trackWidth * 0.5;
+
+      // 1. Largest open infield anchor for the guitar/soundboard centerpiece
+      let bestX = cx;
+      let bestY = cy;
+      let bestDist = 0;
+      for (let gx = -260; gx <= 260; gx += 40) {
+        for (let gy = -180; gy <= 180; gy += 36) {
+          const d = t.findClosestSample(cx + gx, cy + gy).dist;
+          if (d > bestDist) {
+            bestDist = d;
+            bestX = cx + gx;
+            bestY = cy + gy;
+          }
+        }
+      }
+      this.infieldSpot = {
+        x: bestX,
+        y: bestY,
+        radius: clamp(bestDist - hw - 34, 58, 170)
+      };
+
+      // 2. Twin Motor Racing System bay (safely clear above top straight)
+      const topClear = b.minY - hw - 122;
+      const motorPos = this.findClearSpot(cx - 135, topClear, hw + 96);
+      this.motorBay = { x: motorPos.x, y: motorPos.y, w: 226, h: 102 };
+
+      // 3. Master Potentiometer Control Deck (right beside the Twin Motor Bay)
+      const potPos = this.findClearSpot(cx + 135, topClear, hw + 96);
+      this.potDeck = { x: potPos.x, y: potPos.y, w: 212, h: 102 };
+
+      // 4. Wooden workshop benches framing the outer circuit perimeter
+      const benchDefs = [
+        { x: b.minX - hw - 175, y: cy - 110, w: 120, h: 280, angle: -0.04, prop: 'chisels' },
+        { x: b.minX - hw - 165, y: cy + 210, w: 118, h: 190, angle: 0.05, prop: 'pegs' },
+        { x: b.maxX + hw + 175, y: cy - 90, w: 126, h: 290, angle: 0.03, prop: 'solder' },
+        { x: b.maxX + hw + 165, y: cy + 225, w: 118, h: 185, angle: -0.04, prop: 'ruler' },
+        { x: cx - 320, y: b.maxY + hw + 138, w: 260, h: 98, angle: 0.01, prop: 'multimeter' },
+        { x: cx + 220, y: b.maxY + hw + 142, w: 250, h: 96, angle: -0.02, prop: 'amp' }
+      ];
+      benchDefs.forEach((def) => {
+        const safe = this.findClearSpot(def.x, def.y, hw + 108);
+        this.benches.push({ ...def, x: safe.x, y: safe.y });
+      });
+
+      // 5. Additional workshop equipment pockets (loupe, tuning forks, vacuum tubes)
+      this.equipment = [
+        { type: 'coil', ...this.findClearSpot(b.minX - hw - 78, b.minY - 40, hw + 64) },
+        { type: 'tubes', ...this.findClearSpot(b.maxX + hw + 88, b.minY - 30, hw + 68) },
+        { type: 'forks', ...this.findClearSpot(cx - 20, b.maxY + hw + 132, hw + 78) },
+        { type: 'loupe', ...this.findClearSpot(b.minX + 40, b.maxY + hw + 115, hw + 72) }
+      ];
+
+      // 6. Corner high-curvature detection for chevron brake-boards & warning beacons
+      const pts = t.samples;
+      const n = pts.length;
+      const step = 12;
+      let lastCornerIdx = -24;
+      for (let i = 0; i < n; i += 4) {
+        const prev = pts[(i - step + n) % n];
+        const curr = pts[i];
+        const next = pts[(i + step) % n];
+        const a1 = Math.atan2(curr.y - prev.y, curr.x - prev.x);
+        const a2 = Math.atan2(next.y - curr.y, next.x - curr.x);
+        const turn = normalizeAngle(a2 - a1);
+        if (Math.abs(turn) > 0.42 && i - lastCornerIdx > 18) {
+          lastCornerIdx = i;
+          const side = turn > 0 ? -1 : 1; // outside of corner
+          const ox = curr.x + curr.nx * side * (hw + 44);
+          const oy = curr.y + curr.ny * side * (hw + 44);
+          this.cornerMarkers.push({
+            x: ox,
+            y: oy,
+            angle: Math.atan2(curr.ty, curr.tx),
+            side,
+            phase: i * 0.25
+          });
+          this.lamps.push({ x: ox, y: oy, r: 175 });
+        }
+      }
+
+      // Add overhead pendant lamp glow over motor bay, pot deck, and start line
+      const start = pts[0];
+      this.lamps.push({ x: this.motorBay.x, y: this.motorBay.y, r: 220 });
+      this.lamps.push({ x: this.potDeck.x, y: this.potDeck.y, r: 220 });
+      this.lamps.push({ x: start.x, y: start.y, r: 240 });
+      this.lamps.push({ x: this.infieldSpot.x, y: this.infieldSpot.y, r: 260 });
+
+      // 7. Electrical junction boxes & routed wire harnesses
+      const jCoords = [
+        [b.minX - hw - 64, cy - 200],
+        [b.maxX + hw + 64, cy - 185],
+        [b.minX - hw - 58, cy + 165],
+        [b.maxX + hw + 62, cy + 160]
+      ];
+      jCoords.forEach(([jx, jy], idx) => {
+        const s = this.findClearSpot(jx, jy, hw + 58);
+        this.junctions.push({ x: s.x, y: s.y, label: 'J' + (idx + 1), phase: idx * 1.4 });
+      });
+
+      // Route copper & patina harnesses linking Twin Motor Bay, Pot Deck, Start & Junctions
+      const startTop = {
+        x: start.x + start.nx * (hw + 18),
+        y: start.y + start.ny * (hw + 18)
+      };
+      this.wires = [
+        {
+          a: { x: this.motorBay.x + this.motorBay.w * 0.5, y: this.motorBay.y - 14 },
+          b: { x: this.potDeck.x - this.potDeck.w * 0.5, y: this.potDeck.y - 14 },
+          ctrl: { x: (this.motorBay.x + this.potDeck.x) * 0.5, y: this.motorBay.y - 46 },
+          color: this.theme.wirePrimary,
+          speed: 0.72
+        },
+        {
+          a: { x: this.motorBay.x + this.motorBay.w * 0.5, y: this.motorBay.y + 18 },
+          b: { x: this.potDeck.x - this.potDeck.w * 0.5, y: this.potDeck.y + 18 },
+          ctrl: { x: (this.motorBay.x + this.potDeck.x) * 0.5, y: this.motorBay.y + 52 },
+          color: this.theme.wireSecondary,
+          speed: 0.58
+        },
+        {
+          a: { x: this.motorBay.x, y: this.motorBay.y + this.motorBay.h * 0.5 },
+          b: startTop,
+          ctrl: { x: (this.motorBay.x + startTop.x) * 0.5 - 30, y: (this.motorBay.y + startTop.y) * 0.5 - 24 },
+          color: this.theme.wirePrimary,
+          speed: 0.48
+        },
+        {
+          a: { x: this.potDeck.x, y: this.potDeck.y + this.potDeck.h * 0.5 },
+          b: startTop,
+          ctrl: { x: (this.potDeck.x + startTop.x) * 0.5 + 30, y: (this.potDeck.y + startTop.y) * 0.5 - 24 },
+          color: this.theme.wireSecondary,
+          speed: 0.52
+        },
+        {
+          a: { x: this.motorBay.x - this.motorBay.w * 0.5, y: this.motorBay.y },
+          b: this.junctions[0],
+          ctrl: { x: this.junctions[0].x + 80, y: this.motorBay.y - 25 },
+          color: this.theme.wirePrimary,
+          speed: 0.34
+        },
+        {
+          a: { x: this.potDeck.x + this.potDeck.w * 0.5, y: this.potDeck.y },
+          b: this.junctions[1],
+          ctrl: { x: this.junctions[1].x - 80, y: this.potDeck.y - 25 },
+          color: this.theme.wireSecondary,
+          speed: 0.38
+        },
+        {
+          a: this.junctions[0],
+          b: this.junctions[2],
+          ctrl: { x: this.junctions[0].x - 54, y: cy },
+          color: this.theme.wireSecondary,
+          speed: 0.25
+        },
+        {
+          a: this.junctions[1],
+          b: this.junctions[3],
+          ctrl: { x: this.junctions[1].x + 54, y: cy },
+          color: this.theme.wirePrimary,
+          speed: 0.29
+        }
+      ];
+    }
+
+    renderFloor(ctx, timeSec, envState) {
+      const th = this.theme;
+      const b = this.track.bounds;
+      const minX = Math.floor((b.minX - 960) / 110) * 110;
+      const maxX = Math.ceil((b.maxX + 960) / 110) * 110;
+      const minY = Math.floor((b.minY - 760) / 110) * 110;
+      const maxY = Math.ceil((b.maxY + 760) / 110) * 110;
+
+      // Wooden workshop bench floorboards
+      const plankH = 88;
+      ctx.save();
+      let row = 0;
+      for (let y = minY; y <= maxY; y += plankH) {
+        ctx.fillStyle = row % 2 === 0 ? th.plankBase : th.plankAlt;
+        ctx.fillRect(minX, y, maxX - minX, plankH - 1);
+
+        // Wood plank seam
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillRect(minX, y + plankH - 2, maxX - minX, 2);
+
+        // Subtle grain highlight lines
+        ctx.strokeStyle = th.plankGrain;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(minX, y + 22);
+        ctx.lineTo(maxX, y + 22);
+        ctx.moveTo(minX, y + 58);
+        ctx.lineTo(maxX, y + 58);
+        ctx.stroke();
+
+        // Staggered plank butt-joints with tiny brass nail heads
+        const offset = (row % 2) * 180;
+        ctx.fillStyle = 'rgba(216, 155, 60, 0.14)';
+        for (let x = minX + offset; x < maxX; x += 360) {
+          ctx.fillRect(x, y, 2, plankH);
+          ctx.beginPath();
+          ctx.arc(x - 7, y + 14, 1.5, 0, Math.PI * 2);
+          ctx.arc(x - 7, y + plankH - 14, 1.5, 0, Math.PI * 2);
+          ctx.arc(x + 9, y + 14, 1.5, 0, Math.PI * 2);
+          ctx.arc(x + 9, y + plankH - 14, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        row += 1;
+      }
+      ctx.restore();
+
+      // PCB / cutting-mat measurement grid around the circuit
+      const step = 120;
+      ctx.save();
+      ctx.strokeStyle = th.matGrid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = minX; x <= maxX; x += step) {
+        ctx.moveTo(x, minY);
+        ctx.lineTo(x, maxY);
+      }
+      for (let y = minY; y <= maxY; y += step) {
+        ctx.moveTo(minX, y);
+        ctx.lineTo(maxX, y);
+      }
+      ctx.stroke();
+
+      // Crosshair solder pads at intersections
+      ctx.strokeStyle = th.wirePrimary;
+      ctx.globalAlpha = 0.14;
+      ctx.beginPath();
+      for (let x = minX; x <= maxX; x += step * 2) {
+        for (let y = minY; y <= maxY; y += step * 2) {
+          ctx.moveTo(x + 4, y);
+          ctx.arc(x, y, 4, 0, Math.PI * 2);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Infield guitar-inspired soundboard centerpiece
+      this.renderInfieldSoundboard(ctx, timeSec, envState);
+
+      // Electrical wire harnesses + animated glowing current pulses
+      this.renderWires(ctx, timeSec, envState);
+
+      // Wooden perimeter workshop benches & tools
+      this.renderBenches(ctx);
+      this.renderEquipment(ctx, timeSec);
+
+      // Junction boxes
+      this.renderJunctions(ctx, timeSec);
+
+      // Twin Motor Racing System & Potentiometer Control Area
+      this.renderTwinMotorBay(ctx, timeSec, envState);
+      this.renderPotentiometerDeck(ctx, timeSec, envState);
+    }
+
+    renderInfieldSoundboard(ctx, timeSec, envState) {
+      const spot = this.infieldSpot;
+      const th = this.theme;
+      const r = spot.radius;
+
+      ctx.save();
+      ctx.translate(spot.x, spot.y);
+
+      // Soft shadow beneath recessed soundboard mat
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, r * 1.15, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soundboard silhouette
+      ctx.fillStyle = th.soundboardTint;
+      ctx.strokeStyle = th.soundboardEdge;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.56;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.12, r * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      if (th.infieldStyle === 'rosette') {
+        // Level 1: Classic Acoustic Guitar Rosette + Soundhole + Bridge
+        ctx.fillStyle = '#0e0906';
+        ctx.beginPath();
+        ctx.arc(-r * 0.14, 0, r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = th.soundboardEdge;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(-r * 0.14, 0, r * 0.47, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.setLineDash([5, 6]);
+        ctx.strokeStyle = '#f5e4c3';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-r * 0.14, 0, r * 0.54, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rosewood bridge & 6 shimmering bronze strings
+        ctx.fillStyle = '#24140c';
+        ctx.fillRect(r * 0.46, -r * 0.42, 16, r * 0.84);
+        ctx.strokeStyle = 'rgba(244, 200, 114, 0.36)';
+        for (let i = 0; i < 6; i++) {
+          const sy = -r * 0.32 + i * (r * 0.128);
+          const vib = Math.sin(timeSec * (12 + i * 3)) * (envState.speedRatio * 2.5);
+          ctx.lineWidth = 0.8 + i * 0.22;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.9, sy);
+          ctx.quadraticCurveTo(-r * 0.1, sy + vib, r * 0.54, sy);
+          ctx.stroke();
+        }
+      } else if (th.infieldStyle === 'fholes') {
+        // Level 2: Twin Archtop / Violin f-holes & harmonic brace inlay
+        ctx.strokeStyle = th.soundboardEdge;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.7, -r * 0.42);
+        ctx.lineTo(r * 0.7, r * 0.42);
+        ctx.moveTo(r * 0.7, -r * 0.42);
+        ctx.lineTo(-r * 0.7, r * 0.42);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        [-1, 1].forEach((dir) => {
+          ctx.save();
+          ctx.scale(dir, 1);
+          ctx.fillStyle = '#0c100d';
+          ctx.strokeStyle = th.soundboardEdge;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(r * 0.22, -r * 0.44);
+          ctx.bezierCurveTo(r * 0.55, -r * 0.22, r * 0.16, r * 0.14, r * 0.42, r * 0.42);
+          ctx.bezierCurveTo(r * 0.26, r * 0.2, r * 0.62, -r * 0.16, r * 0.34, -r * 0.44);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+      } else {
+        // Level 3: Copper Overdrive Amplifier Plate & Coiled Inductor Ring
+        ctx.strokeStyle = th.soundboardEdge;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(timeSec * 0.25);
+        ctx.setLineDash([14, 10]);
+        ctx.strokeStyle = th.voltageColor;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Central brass bolt emblem
+        ctx.fillStyle = '#18100c';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = th.voltageColor;
+        ctx.globalAlpha = 0.45 + 0.35 * Math.sin(timeSec * 4.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    renderWires(ctx, timeSec, envState) {
+      const fx = envState.fxEnabled;
+      const pulseSpeedBoost = 1 + envState.speedRatio * 1.4;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < this.wires.length; i++) {
+        const w = this.wires[i];
+        // Cable shadow
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(w.a.x, w.a.y + 4);
+        ctx.quadraticCurveTo(w.ctrl.x, w.ctrl.y + 4, w.b.x, w.b.y + 4);
+        ctx.stroke();
+
+        // Outer braided insulation
+        ctx.strokeStyle = '#18120e';
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.moveTo(w.a.x, w.a.y);
+        ctx.quadraticCurveTo(w.ctrl.x, w.ctrl.y, w.b.x, w.b.y);
+        ctx.stroke();
+
+        // Colored conductor trace
+        ctx.strokeStyle = w.color;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(w.a.x, w.a.y);
+        ctx.quadraticCurveTo(w.ctrl.x, w.ctrl.y, w.b.x, w.b.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Animated glowing voltage pulse along the wire
+        if (fx) {
+          const t = (timeSec * w.speed * pulseSpeedBoost + i * 0.21) % 1;
+          const inv = 1 - t;
+          const px = inv * inv * w.a.x + 2 * inv * t * w.ctrl.x + t * t * w.b.x;
+          const py = inv * inv * w.a.y + 2 * inv * t * w.ctrl.y + t * t * w.b.y;
+          ctx.fillStyle = '#fff3d4';
+          ctx.shadowColor = w.color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+      ctx.restore();
+    }
+
+    renderBenches(ctx) {
+      const th = this.theme;
+      for (let i = 0; i < this.benches.length; i++) {
+        const b = this.benches[i];
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+
+        const hw = b.w * 0.5;
+        const hh = b.h * 0.5;
+
+        // Soft drop shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+        ctx.beginPath();
+        ctx.roundRect(-hw + 8, -hh + 10, b.w, b.h, 8);
+        ctx.fill();
+
+        // Main butcher-block benchtop
+        ctx.fillStyle = th.benchTint;
+        ctx.strokeStyle = '#8b6226';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-hw, -hh, b.w, b.h, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle slat lines
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.26)';
+        ctx.lineWidth = 1;
+        const vertical = b.h > b.w;
+        if (vertical) {
+          for (let sx = -hw + 24; sx < hw; sx += 24) {
+            ctx.beginPath();
+            ctx.moveTo(sx, -hh + 4);
+            ctx.lineTo(sx, hh - 4);
+            ctx.stroke();
+          }
+        } else {
+          for (let sy = -hh + 22; sy < hh; sy += 22) {
+            ctx.beginPath();
+            ctx.moveTo(-hw + 4, sy);
+            ctx.lineTo(hw - 4, sy);
+            ctx.stroke();
+          }
+        }
+
+        // Brass corner reinforcement brackets
+        ctx.fillStyle = '#c8923a';
+        const br = 8;
+        ctx.fillRect(-hw + 3, -hh + 3, br, br);
+        ctx.fillRect(hw - br - 3, -hh + 3, br, br);
+        ctx.fillRect(-hw + 3, hh - br - 3, br, br);
+        ctx.fillRect(hw - br - 3, hh - br - 3, br, br);
+
+        // Benchtop props (tools, rulers, solder spool, multimeter, amp)
+        if (b.prop === 'chisels') {
+          for (let c = 0; c < 3; c++) {
+            const cy = -44 + c * 36;
+            ctx.fillStyle = '#6f4022';
+            ctx.fillRect(-26, cy, 30, 12);
+            ctx.fillStyle = '#c8c8c0';
+            ctx.fillRect(4, cy + 2, 34, 8);
+          }
+        } else if (b.prop === 'pegs') {
+          for (let p = 0; p < 6; p++) {
+            const px = -24 + (p % 2) * 34;
+            const py = -50 + Math.floor(p / 2) * 42;
+            ctx.fillStyle = '#1b140f';
+            ctx.beginPath();
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#d89b3c';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        } else if (b.prop === 'solder') {
+          ctx.fillStyle = '#332922';
+          ctx.beginPath();
+          ctx.arc(0, -34, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#c4c8cc';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(0, -34, 15, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#8b6226';
+          ctx.fillRect(-22, 18, 44, 62);
+          ctx.fillStyle = '#181412';
+          ctx.fillRect(-16, 26, 32, 34);
+        } else if (b.prop === 'ruler') {
+          ctx.fillStyle = '#c8a15a';
+          ctx.fillRect(-12, -62, 24, 124);
+          ctx.strokeStyle = '#24180e';
+          ctx.lineWidth = 1.2;
+          for (let ty = -54; ty < 56; ty += 10) {
+            ctx.beginPath();
+            ctx.moveTo(-12, ty);
+            ctx.lineTo(ty % 20 === 0 ? 0 : -5, ty);
+            ctx.stroke();
+          }
+        } else if (b.prop === 'multimeter') {
+          ctx.fillStyle = '#b98229';
+          ctx.beginPath();
+          ctx.roundRect(-42, -30, 84, 60, 6);
+          ctx.fill();
+          ctx.fillStyle = '#1d2d25';
+          ctx.fillRect(-32, -22, 64, 20);
+          ctx.fillStyle = '#1b140f';
+          ctx.beginPath();
+          ctx.arc(0, 13, 12, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (b.prop === 'amp') {
+          ctx.fillStyle = '#1b1511';
+          ctx.strokeStyle = '#d89b3c';
+          ctx.lineWidth = 2;
+          ctx.fillRect(-74, -26, 148, 52);
+          ctx.strokeRect(-74, -26, 148, 52);
+          for (let k = -52; k <= 52; k += 26) {
+            ctx.fillStyle = '#d89b3c';
+            ctx.beginPath();
+            ctx.arc(k, 0, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    renderEquipment(ctx, timeSec) {
+      const th = this.theme;
+      for (let i = 0; i < this.equipment.length; i++) {
+        const eq = this.equipment[i];
+        ctx.save();
+        ctx.translate(eq.x, eq.y);
+
+        if (eq.type === 'coil') {
+          ctx.fillStyle = '#1c140e';
+          ctx.strokeStyle = th.wirePrimary;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = th.wireSecondary;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (eq.type === 'tubes') {
+          ctx.fillStyle = '#1c1612';
+          ctx.fillRect(-38, -22, 76, 44);
+          ctx.strokeStyle = '#8a6024';
+          ctx.strokeRect(-38, -22, 76, 44);
+          const glow = 0.55 + 0.35 * Math.sin(timeSec * 4.2);
+          [-20, 0, 20].forEach((tx) => {
+            ctx.fillStyle = 'rgba(255, 162, 76, ' + glow.toFixed(2) + ')';
+            ctx.beginPath();
+            ctx.arc(tx, 0, 7.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 232, 194, 0.45)';
+            ctx.stroke();
+          });
+        } else if (eq.type === 'forks') {
+          ctx.strokeStyle = '#d4d8dc';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(-10, -16);
+          ctx.lineTo(-10, 6);
+          ctx.quadraticCurveTo(0, 16, 10, 6);
+          ctx.lineTo(10, -16);
+          ctx.moveTo(0, 12);
+          ctx.lineTo(0, 26);
+          ctx.stroke();
+        } else if (eq.type === 'loupe') {
+          ctx.fillStyle = 'rgba(140, 224, 200, 0.14)';
+          ctx.strokeStyle = '#d89b3c';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(14, 14);
+          ctx.lineTo(30, 30);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    renderJunctions(ctx, timeSec) {
+      const th = this.theme;
+      for (let i = 0; i < this.junctions.length; i++) {
+        const j = this.junctions[i];
+        ctx.save();
+        ctx.translate(j.x, j.y);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.fillRect(-20, -16, 44, 38);
+
+        ctx.fillStyle = '#201914';
+        ctx.strokeStyle = th.railColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-22, -19, 44, 38, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        const blink = 0.45 + 0.55 * Math.sin(timeSec * 3.8 + j.phase);
+        ctx.fillStyle = th.beaconColor;
+        ctx.globalAlpha = blink;
+        ctx.beginPath();
+        ctx.arc(11, -9, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = 'rgba(241, 228, 204, 0.72)';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(j.label, -4, 4);
+        ctx.restore();
+      }
+    }
+
+    renderTwinMotorBay(ctx, timeSec, envState) {
+      const bay = this.motorBay;
+      const th = this.theme;
+      const rpmSpeed = 2.4 + envState.speedRatio * 12.0;
+
+      ctx.save();
+      ctx.translate(bay.x, bay.y);
+
+      const hw = bay.w * 0.5;
+      const hh = bay.h * 0.5;
+
+      // Platform shadow & anodized housing
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(-hw + 6, -hh + 8, bay.w, bay.h, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#1b1511';
+      ctx.strokeStyle = th.railColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, bay.w, bay.h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Label plate
+      ctx.fillStyle = 'rgba(244, 200, 114, 0.85)';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('TWIN MOTOR DRIVE SYSTEM', 0, -hh + 15);
+
+      // Draw Motor A (left) and Motor B (right)
+      [-56, 56].forEach((mx, idx) => {
+        ctx.save();
+        ctx.translate(mx, 8);
+
+        // Stator housing & cooling heatsink fins
+        ctx.fillStyle = '#2d221a';
+        ctx.strokeStyle = '#c98e35';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Spinning rotor coils
+        ctx.save();
+        const dir = idx === 0 ? 1 : -1;
+        ctx.rotate(timeSec * rpmSpeed * dir);
+        for (let b = 0; b < 6; b++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.fillStyle = b % 2 === 0 ? th.wirePrimary : th.wireSecondary;
+          ctx.fillRect(6, -3.5, 17, 7);
+        }
+        ctx.restore();
+
+        // Live load arc ring
+        ctx.strokeStyle = th.motorGlow;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, -Math.PI * 0.75, -Math.PI * 0.75 + (Math.PI * 1.5) * (0.28 + envState.speedRatio * 0.72));
+        ctx.stroke();
+
+        // Center brass spindle cap
+        ctx.fillStyle = '#f4c872';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f1e4cc';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(idx === 0 ? 'M-A' : 'M-B', 0, 41);
+        ctx.restore();
+      });
+
+      // Center drive link bar
+      ctx.fillStyle = '#d89b3c';
+      ctx.fillRect(-20, 5, 40, 6);
+      ctx.restore();
+    }
+
+    renderPotentiometerDeck(ctx, timeSec, envState) {
+      const deck = this.potDeck;
+      const th = this.theme;
+
+      ctx.save();
+      ctx.translate(deck.x, deck.y);
+
+      const hw = deck.w * 0.5;
+      const hh = deck.h * 0.5;
+
+      // Shadow & control deck plate
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(-hw + 6, -hh + 8, deck.w, deck.h, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#1b1511';
+      ctx.strokeStyle = th.railColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, deck.w, deck.h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(244, 200, 114, 0.85)';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('POTENTIOMETER CONTROL DECK', 0, -hh + 15);
+
+      // 3 Interactive Rotary Knobs: GAIN, TONE, DRIVE
+      const knobs = [
+        { x: -64, label: 'GAIN', val: clamp(0.25 + envState.speedRatio * 0.75, 0, 1) },
+        { x: 0, label: 'TONE', val: clamp(0.5 + envState.steerRatio * 0.45 + Math.sin(timeSec * 0.9) * (envState.racing ? 0 : 0.25), 0, 1) },
+        { x: 64, label: 'DRIVE', val: clamp(envState.drifting ? 0.95 : 0.2 + envState.speedRatio * 0.7, 0, 1) }
+      ];
+
+      knobs.forEach((k) => {
+        ctx.save();
+        ctx.translate(k.x, 8);
+
+        // Scale arc
+        ctx.strokeStyle = 'rgba(241, 228, 204, 0.2)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, Math.PI * 0.75, Math.PI * 2.25);
+        ctx.stroke();
+
+        // Active value glow arc
+        ctx.strokeStyle = th.motorGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * k.val);
+        ctx.stroke();
+
+        // Knurled dark ebony knob
+        ctx.fillStyle = '#2b2018';
+        ctx.strokeStyle = '#c98e35';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Indicator needle
+        const ang = -Math.PI * 0.75 + Math.PI * 1.5 * k.val - Math.PI * 0.5;
+        ctx.strokeStyle = '#fff0cf';
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * 14, Math.sin(ang) * 14);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f1e4cc';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(k.label, 0, 36);
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    renderOverlays(ctx, timeSec, fxEnabled) {
+      const th = this.theme;
+
+      // Corner chevron warning boards & pulsing beacons
+      for (let i = 0; i < this.cornerMarkers.length; i++) {
+        const m = this.cornerMarkers[i];
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.angle);
+
+        ctx.fillStyle = '#1d1510';
+        ctx.strokeStyle = th.railColor;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-18, -7, 36, 14);
+        ctx.strokeRect(-18, -7, 36, 14);
+
+        const blink = 0.55 + 0.45 * Math.sin(timeSec * 4.5 + m.phase);
+        ctx.fillStyle = th.beaconColor;
+        ctx.globalAlpha = blink;
+        ctx.beginPath();
+        ctx.arc(-8, 0, 3.2, 0, Math.PI * 2);
+        ctx.arc(8, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Warm overhead workshop pendant lamp light pools
+      if (fxEnabled) {
+        ctx.save();
+        for (let i = 0; i < this.lamps.length; i++) {
+          const l = this.lamps[i];
+          const grad = ctx.createRadialGradient(l.x, l.y, 12, l.x, l.y, l.r);
+          grad.addColorStop(0, th.lampColor);
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
   }
 
@@ -630,14 +1619,14 @@
       this.x += Math.cos(this.angle) * this.speed * dt;
       this.y += Math.sin(this.angle) * this.speed * dt;
 
-      // Soft outer boundary containment so player can't drive off into infinity
-      const maxOffset = track.trackWidth * 0.5 + 110;
-      if (nearest.dist > maxOffset) {
-        const pushX = (this.x - nearest.sample.x) / nearest.dist;
-        const pushY = (this.y - nearest.sample.y) / nearest.dist;
-        this.x = nearest.sample.x + pushX * maxOffset;
-        this.y = nearest.sample.y + pushY * maxOffset;
-        this.speed *= 0.85;
+      // Firm boundary containment at the mahogany/brass guard rail (with smooth slide)
+      const railLimit = track.trackWidth * 0.5 - this.width * 0.52;
+      if (nearest.dist > railLimit) {
+        const pushX = (this.x - nearest.sample.x) / (nearest.dist || 1);
+        const pushY = (this.y - nearest.sample.y) / (nearest.dist || 1);
+        this.x = nearest.sample.x + pushX * railLimit;
+        this.y = nearest.sample.y + pushY * railLimit;
+        this.speed *= 0.92;
       }
 
       return nearest;
@@ -1126,7 +2115,7 @@
 
         const desc = document.createElement('p');
         desc.className = 'track-card-desc';
-        desc.textContent = track.description;
+        desc.textContent = track.theme.subtitle + ' — ' + track.description;
 
         card.appendChild(badge);
         card.appendChild(mini);
@@ -1556,14 +2545,14 @@
           }
         }
 
-        // Frame full circuit nicely with slight offset so left menu panel sits cleanly
+        // Frame full circuit + twin motor bay / potentiometer deck + benches cleanly
         const b = this.activeTrack.bounds;
-        const bw = (b.maxX - b.minX) + this.activeTrack.trackWidth + 190;
-        const bh = (b.maxY - b.minY) + this.activeTrack.trackWidth + 190;
-        const targetZoom = clamp(Math.min(this.viewW / bw, this.viewH / bh), 0.32, 0.95);
+        const bw = (b.maxX - b.minX) + this.activeTrack.trackWidth + 520;
+        const bh = (b.maxY - b.minY) + this.activeTrack.trackWidth + 460;
+        const targetZoom = clamp(Math.min(this.viewW / bw, this.viewH / bh), 0.28, 0.86);
         const menuShiftX = this.viewW > 900 && this.state === 'menu' ? -155 / targetZoom : 0;
         const targetX = (b.minX + b.maxX) * 0.5 + menuShiftX;
-        const targetY = (b.minY + b.maxY) * 0.5;
+        const targetY = (b.minY + b.maxY) * 0.5 + 4;
 
         this.camX = lerp(this.camX, targetX, Math.min(1, dt * 4));
         this.camY = lerp(this.camY, targetY, Math.min(1, dt * 4));
@@ -1661,12 +2650,24 @@
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
+      const th = this.activeTrack.theme;
 
-      // Workshop ebony/walnut radial backdrop
-      const bgGrad = ctx.createRadialGradient(w * 0.55, h * 0.45, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
-      bgGrad.addColorStop(0, '#231810');
-      bgGrad.addColorStop(0.55, '#16100b');
-      bgGrad.addColorStop(1, '#0e0a07');
+      const racing = this.state === 'racing' || this.state === 'paused';
+      const envState = {
+        racing,
+        fxEnabled: this.settings.fxEnabled,
+        speedRatio: racing
+          ? clamp(Math.abs(this.playerCar.speed) / this.playerCar.maxSpeed, 0, 1)
+          : 0.48 + 0.14 * Math.sin(this.elapsed * 0.8),
+        steerRatio: racing ? clamp(this.playerCar.steer, -1, 1) : 0,
+        drifting: racing && this.playerCar.drifting
+      };
+
+      // Per-level workshop radial atmosphere backdrop
+      const bgGrad = ctx.createRadialGradient(w * 0.55, h * 0.45, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.88);
+      bgGrad.addColorStop(0, th.bgCenter);
+      bgGrad.addColorStop(0.55, th.bgMid);
+      bgGrad.addColorStop(1, th.bgEdge);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
@@ -1675,10 +2676,13 @@
       ctx.scale(this.camZoom, this.camZoom);
       ctx.translate(-this.camX, -this.camY);
 
-      this.renderBackgroundGrid(ctx);
-      this.activeTrack.renderWorld(ctx, this.elapsed);
+      // 1. Acoustic workshop floor, benches, soundboard, wiring, twin motors & pot deck
+      this.activeTrack.environment.renderFloor(ctx, this.elapsed, envState);
 
-      // Skid marks layer
+      // 2. Track asphalt, fret curbs, guard rails & start/finish gantry
+      this.activeTrack.renderWorld(ctx, this.elapsed, envState);
+
+      // 3. Skid marks layer
       if (this.settings.fxEnabled && this.skidMarks.length) {
         for (let i = 0; i < this.skidMarks.length; i++) {
           const mark = this.skidMarks[i];
@@ -1687,7 +2691,7 @@
         }
       }
 
-      // Exhaust & brass spark particles
+      // 4. Exhaust & brass spark particles
       if (this.settings.fxEnabled && this.particles.length) {
         for (let i = 0; i < this.particles.length; i++) {
           const p = this.particles[i];
@@ -1701,8 +2705,8 @@
         ctx.globalAlpha = 1;
       }
 
-      // Render electric racing trails & vehicles
-      if (this.state === 'racing' || this.state === 'paused') {
+      // 5. Electric racing trails & vehicles
+      if (racing) {
         if (this.settings.fxEnabled) this.renderCarTrail(ctx, this.playerCar, this.activeTrack.voltageColor);
         this.playerCar.render(ctx, this.settings.fxEnabled);
       } else {
@@ -1713,6 +2717,9 @@
           this.demoCars[i].render(ctx, this.settings.fxEnabled);
         }
       }
+
+      // 6. Corner beacons & warm overhead workshop pendant lamps
+      this.activeTrack.environment.renderOverlays(ctx, this.elapsed, this.settings.fxEnabled);
 
       ctx.restore();
 
